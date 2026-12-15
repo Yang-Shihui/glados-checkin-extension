@@ -1,6 +1,8 @@
-# GLaDOS 签到扩展（Chrome MV3）
+<p align="center">
+  <img src="icons/icon128.png" width="112" alt="GLaDOS 签到扩展图标">
+</p>
 
-<img src="icons/icon128.png" align="right" width="88" alt="GLaDOS 签到扩展图标">
+<h1 align="center">GLaDOS 签到扩展（Chrome MV3）</h1>
 
 [GLaDOS](https://glados.rocks) 多账号自动签到的 Chrome 扩展。利用 GLaDOS **官方多账号切换接口**，在单个浏览器里轮流给所有已绑定账号签到——无需多开浏览器、无需服务器、无需账号密码。
 
@@ -54,6 +56,8 @@
 
 ## 免责声明
 
+- 本项目为**非官方第三方工具**，与 GLaDOS 官方无任何关联，亦未获官方认可或背书
+- 图标中的 GLaDOS 品牌标识元素（深色底 + 倾斜条纹）著作权/商标权归其权利人所有，此处仅用于标识本项目所服务的站点（非商业使用）；如权利人提出异议，将立即更换
 - 自动化签到可能违反 GLaDOS 服务条款，请自行评估并承担风险
 - 本项目仅供学习研究与个人使用，请勿用于商业用途或大规模部署
 - GLaDOS 前端改版可能导致接口变化，本项目会尽力跟进但不保证始终可用
