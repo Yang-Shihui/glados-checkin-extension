@@ -28,6 +28,7 @@ function makeEnv(opts = {}) {
   const alarms = {};
   const switchLog = [];
   const notifLog = [];
+  const notifCleared = [];
   const badgeLog = [];
   const activeLog = [];
   const tabs = {};
@@ -219,7 +220,7 @@ function makeEnv(opts = {}) {
     },
     notifications: {
       create(...args) { notifLog.push(args.length > 1 ? args[1] : args[0]); },
-      clear() { return true; },
+      clear(id) { notifCleared.push(id); return true; },
       onClicked: mkLC(),
       onButtonClicked: mkLC(),
     },
@@ -234,7 +235,7 @@ function makeEnv(opts = {}) {
     throw new Error("运行超时未结束，progress=" + store.progress);
   }
 
-  return { chrome, store, alarms, switchLog, notifLog, badgeLog, activeLog, tabs, cookieStore, msgLC, alarmLC, waitDone };
+  return { chrome, store, alarms, switchLog, notifLog, notifCleared, badgeLog, activeLog, tabs, cookieStore, msgLC, alarmLC, waitDone };
 }
 
 // ===== 场景 1：新鲜日，两账号，真签到 + 切换 + 还原（主路径）=====
@@ -325,6 +326,7 @@ async function scenarioChallenge() {
     E.notifLog.some((n) => /需要人工/.test(n.title) && Array.isArray(n.buttons) && n.buttons.length === 2),
     "验证通知带「去点验证」按钮（人工接管一键直达）"
   );
+  ok(E.notifCleared.includes("glados-challenge"), "验证解决后通知自动清除");
   ok(E.activeLog.includes(true), "标签页自动提亮前台");
   ok(E.activeLog.includes(false), "签完归还后台");
   ok(res.some((x) => x.status === "restored"), "还原正常");
@@ -341,6 +343,7 @@ async function scenarioBehavioralChallenge() {
   const res = E.store.lastResults;
   ok(res.some((x) => x.status === "success"), "慢响应最终签到成功");
   ok(E.notifLog.some((n) => /需要人工/.test(n.title)), "行为兜底触发通知");
+  ok(E.notifCleared.includes("glados-challenge"), "慢响应自愈成功后验证通知自动清除");
   ok(E.activeLog.includes(true), "标签页被置顶");
   ok(res.some((x) => x.status === "restored"), "还原正常");
 }
@@ -363,6 +366,7 @@ async function scenarioVerifyingStuck() {
   const res = E.store.lastResults;
   ok(res.some((x) => x.status === "success"), "验证卡住后人工通过 → 签到成功");
   ok(E.notifLog.some((n) => /需要人工/.test(n.title)), "验证卡住触发通知");
+  ok(E.notifCleared.includes("glados-challenge"), "验证卡住解决后通知自动清除");
   ok(E.activeLog.includes(true), "标签页被置顶");
 }
 

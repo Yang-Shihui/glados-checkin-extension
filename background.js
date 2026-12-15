@@ -7,7 +7,7 @@
 const CHECKIN_URL = "https://glados.rocks/console/checkin";
 const ALARM = "glados-probe";      // 每天签到窗口（DAILY_WINDOWS 内随机时刻）的签到闹钟
 const WATCHDOG = "glados-watchdog"; // 每分钟的运行看门狗
-const RETRY = "glados-retry";      // 失败后 30 分钟的一次性重试
+const RETRY = "glados-retry";      // 失败后 25~40 分钟的一次性重试
 const COOKIE_DOMAIN = "glados.rocks";
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -227,6 +227,11 @@ async function startRunInner(trigger) {
   } finally {
     runState.active = false;
     runState.heartbeat = Date.now();
+    if (runState.challengeNotified) {
+      // 运行结束（含超时失败）：验证通知不留残影——标签页即将关闭，按钮已无处可去
+      runState.challengeNotified = false;
+      try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
+    }
     chrome.alarms.clear(WATCHDOG); // 运行结束撤岗
     await chrome.storage.local.set({ runState, running: false, runningSince: 0 });
     await chrome.storage.local.remove("runSnapshot").catch(() => {});
@@ -619,6 +624,14 @@ async function clickFlow(tabId, idx, runState, onPromote) {
   let challengePending = false;
   let clickedAt = 0; // 点击签到按钮的时刻（行为兜底：点击后长时间无结果 = 大概率在等人工验证）
   const startAt = Date.now();
+  // 验证通知“自动消失”：拿到最终结果（无论成功/已签/被拒/未登录）就清掉——
+  // 行为兜底与 verifying 兜底路径是直接 return 结果，不再经过下面的“挑战消失”分支
+  const clearChallengeNotice = () => {
+    if (runState.challengeNotified) {
+      runState.challengeNotified = false;
+      try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
+    }
+  };
   for (let i = 0; i < 50; i++) {
     runState.heartbeat = Date.now(); // 心跳
     const elapsed = Math.round((Date.now() - startAt) / 1000);
@@ -664,9 +677,10 @@ async function clickFlow(tabId, idx, runState, onPromote) {
       continue;
     }
 
-    if (st.notLoggedIn) return { status: "not-logged-in", message: "被重定向到登录页/落地页" };
-    if (st.alreadySigned) return { status: "already", message: st.message || "页面显示今日已签到" };
+    if (st.notLoggedIn) { clearChallengeNotice(); return { status: "not-logged-in", message: "被重定向到登录页/落地页" }; }
+    if (st.alreadySigned) { clearChallengeNotice(); return { status: "already", message: st.message || "页面显示今日已签到" }; }
     if (st.marker) {
+      clearChallengeNotice();
       try {
         const d = JSON.parse(st.marker);
         return {
@@ -694,10 +708,7 @@ async function clickFlow(tabId, idx, runState, onPromote) {
     }
     if (!waitingHuman && challengePending && !behaviorChallenge) {
       challengePending = false; // 挑战消失且非行为等待 → 解除（行为等待只能被结果终结）
-      if (runState.challengeNotified) {
-        runState.challengeNotified = false;
-        try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
-      }
+      clearChallengeNotice();
     }
     if (challengePending && !runState.challengeNotified && Date.now() - challengeSeenAt > (domChallenge ? 8000 : 0)) {
       runState.challengeNotified = true;
