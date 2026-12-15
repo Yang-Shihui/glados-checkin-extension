@@ -403,6 +403,7 @@ async function scenarioWatchdog() {
     trigger: "auto",
     tabId: tab.id,
     heartbeat: Date.now() - 100000, // 心跳已死 100 秒
+    challengeNotified: true, // 死前正在等人工验证 → 通知也挂着
     accounts: [{ who: "orig@example.com", status: "signing" }],
     snapshot: [{ name: "gld:sess", value: "orig_sess", domain: "glados.rocks", path: "/", secure: true }],
   };
@@ -415,6 +416,8 @@ async function scenarioWatchdog() {
   ok("glados-retry" in E.alarms, "中断挂重试闹钟");
   ok(Object.keys(E.tabs).length === 0, "残留标签页已关");
   ok(E.badgeLog.includes("✗"), "角标 ✗");
+  ok(E.notifCleared.includes("glados-challenge"), "看门狗清理时验证通知一并清除");
+  ok(E.store.runState.challengeNotified === false, "challengeNotified 状态复位");
 }
 
 (async () => {

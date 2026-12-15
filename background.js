@@ -12,11 +12,13 @@ const COOKIE_DOMAIN = "glados.rocks";
 
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.storage.local.set({ running: false, runState: null, progress: "就绪（扩展已重载）" });
+  try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
   // 看门狗按需值班：仅签到运行期间由 startRun 上岗，结束后撤岗（不全天巡逻）
 });
 
 chrome.runtime.onStartup.addListener(async () => {
+  try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
   await sleep(10000); // 等 Chrome 启动后网络就绪
   await maybeRun();   // 当天未签则立即补签
@@ -155,6 +157,8 @@ async function watchdog() {
   if (Date.now() - (runState.heartbeat || 0) < 90000) return; // 心跳正常
   // 心跳停止 → 运行已死：标记中断行、还原 cookie 现场、关标签页、记历史、撤岗
   runState.active = false;
+  runState.challengeNotified = false;
+  try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   const orphans = [];
   for (const a of runState.accounts || []) {
     if (["pending", "signing", "switching"].includes(a.status)) {
