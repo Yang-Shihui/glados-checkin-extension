@@ -1,10 +1,12 @@
 <p align="center">
-  <img src="icons/icon128.png" width="112" alt="GLaDOS 签到扩展图标">
+  <img src="icons/icon128.png" width="112" alt="GLaDOS 自动签到扩展图标">
 </p>
 
-<h1 align="center">GLaDOS 签到扩展（Chrome MV3）</h1>
+<h1 align="center">GLaDOS 自动签到扩展（Chrome MV3）</h1>
 
-[GLaDOS](https://glados.rocks) 多账号自动签到的 Chrome 扩展。利用 GLaDOS **官方多账号切换接口**，在单个浏览器里轮流给所有已绑定账号签到——无需多开浏览器、无需服务器、无需账号密码。
+<p align="center">GLaDOS 多账号自动签到 · 真浏览器过 Cloudflare Turnstile · 无需服务器 · 无需账号密码</p>
+
+[GLaDOS](https://glados.rocks) 自动签到 Chrome 扩展（Manifest V3）：利用 GLaDOS **官方多账号切换接口**，在单个浏览器里轮流给所有已绑定账号签到——无需多开浏览器、无需服务器、无需账号密码。
 
 ## 特性
 
@@ -61,6 +63,19 @@
 - 自动化签到可能违反 GLaDOS 服务条款，请自行评估并承担风险
 - 本项目仅供学习研究与个人使用，请勿用于商业用途或大规模部署
 - GLaDOS 前端改版可能导致接口变化，本项目会尽力跟进但不保证始终可用
+
+## English
+
+**GLaDOS Auto Check-in — Chrome Extension (Manifest V3)**
+
+A Chrome MV3 extension that automatically checks in on [GLaDOS](https://glados.rocks) for multiple linked accounts. It uses GLaDOS's official account-switch API in a real browser session — Cloudflare Turnstile is passed by the browser itself, and when verification needs a human click, the extension focuses the check-in tab and sends a notification so one click resumes the flow. No server, no password, no telemetry.
+
+- Multi-account daily check-in (official `/api/user/accounts/switch` API) and automatic session restore
+- Randomized daily schedule (12:15–12:45 / 19:00–19:20 local time), retry on failure (≤3/day), watchdog for service-worker restarts
+- Human-in-the-loop Cloudflare verification: notification with one-click tab focus
+- Popup shows per-account email, points, streak, daily gain and history
+
+> Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 
 ## License
 
