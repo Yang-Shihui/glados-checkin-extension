@@ -64,7 +64,8 @@
 - 本项目仅供学习研究与个人使用，请勿用于商业用途或大规模部署
 - GLaDOS 前端改版可能导致接口变化，本项目会尽力跟进但不保证始终可用
 
-## English
+<details>
+<summary>English</summary>
 
 **GLaDOS Auto Check-in — Chrome Extension (Manifest V3)**
 
@@ -75,7 +76,9 @@ A Chrome MV3 extension that automatically checks in on [GLaDOS](https://glados.r
 - Human-in-the-loop Cloudflare verification: notification with one-click tab focus
 - Popup shows per-account email, points, streak, daily gain and history
 
-> Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
+Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
+
+</details>
 
 ## License
 
