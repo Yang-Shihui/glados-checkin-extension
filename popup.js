@@ -14,6 +14,17 @@ function esc(t) {
   return String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 }
 
+// 只有 HTML 真的变了才重写 DOM——1.5s 定时刷新时若内容未变，保留原节点，
+// 避免冲掉键盘焦点（如「去点验证」按钮）与用户选中的文本/滚动位置
+function setHtml(el, html) {
+  if (el.__html !== html) {
+    el.__html = html;
+    el.innerHTML = html;
+    return true;
+  }
+  return false;
+}
+
 function okRow(r) {
   return r.status === "success" || r.status === "already" || r.status === "restored";
 }
@@ -85,9 +96,12 @@ function renderBanner(st, rows, live, todayGain) {
   }
 
   $banner.className = "banner " + cls;
-  $banner.innerHTML = `<div class="b-title">${spin ? '<span class="spin"></span>' : ""}${esc(
-    title
-  )}</div>${sub ? `<div class="b-sub">${sub}</div>` : ""}`;
+  setHtml(
+    $banner,
+    `<div class="b-title">${spin ? '<span class="spin"></span>' : ""}${esc(title)}</div>${
+      sub ? `<div class="b-sub">${sub}</div>` : ""
+    }`
+  );
 }
 
 // 账号卡：两行式——第一行邮箱+状态药丸，第二行积分/连签/当日增量（或失败原因）
@@ -232,15 +246,17 @@ async function render() {
       : "";
   // 等待人工验证时给出直达入口（人工接管：一键打开等待中的验证页；用 button 保证键盘可达）
   const waiting = !!(st.running && st.runState && st.runState.challengeNotified);
-  $accounts.innerHTML =
+  const accountsHtml =
     acctRows.map(acctHtml).join("") +
     restoreNoteHtml(restoreRows) +
     (waiting
       ? '<button type="button" class="restore-note warn verify-btn" id="focus-verify">⚠ 等待人工点击 Cloudflare 验证 · 点此打开验证页</button>'
       : "") +
     singleHint;
-  const fv = document.getElementById("focus-verify");
-  if (fv) fv.addEventListener("click", () => chrome.runtime.sendMessage({ cmd: "focus" }));
+  if (setHtml($accounts, accountsHtml)) {
+    const fv = document.getElementById("focus-verify");
+    if (fv) fv.addEventListener("click", () => chrome.runtime.sendMessage({ cmd: "focus" }));
+  }
 
   if (st.running) {
     $btn.disabled = true;
@@ -251,9 +267,12 @@ async function render() {
   }
 
   const hist = st.history || [];
-  $list.innerHTML = hist.length
-    ? hist.map(histHtml).join("")
-    : '<div class="item"><span class="when">暂无记录——每天 12:15~12:45、19:00~19:20 会自动签到，也可点上方按钮立即签到</span></div>';
+  setHtml(
+    $list,
+    hist.length
+      ? hist.map(histHtml).join("")
+      : '<div class="item"><span class="when">暂无记录——每天 12:15~12:45、19:00~19:20 会自动签到，也可点上方按钮立即签到</span></div>'
+  );
 }
 
 $btn.addEventListener("click", async () => {

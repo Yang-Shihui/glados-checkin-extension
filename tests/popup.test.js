@@ -6,7 +6,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "popup.js"), "utf8");
 const captured = {};
 const elFactory = (id) => ({
   addEventListener() {},
-  set innerHTML(v) { captured[id + ":html"] = v; },
+  set innerHTML(v) { captured[id + ":html"] = v; captured[id + ":writes"] = (captured[id + ":writes"] || 0) + 1; },
   set textContent(v) { captured[id + ":text"] = v; },
   set className(v) { captured[id + ":cls"] = v; },
 });
@@ -228,6 +228,18 @@ console.log("PASS spinner 状态");
   check("空态引导文案", captured["list:html"],
     ["暂无记录——每天 12:15~12:45、19:00~19:20 会自动签到"],
     []);
+
+  // 20) 同状态重复 render 不重写 DOM（1.5s 刷新不冲掉键盘焦点/选中文本）
+  stubState.storage = {
+    lastResults: [{ who: "user1@example.com", status: "already", balance: 585, streak: 5 }],
+    lastResultsDate: today, lastSuccessDate: today, running: false, history: [],
+  };
+  await api.render();
+  const w1 = [captured["banner:writes"], captured["accounts:writes"], captured["list:writes"]];
+  await api.render();
+  const w2 = [captured["banner:writes"], captured["accounts:writes"], captured["list:writes"]];
+  if (w1[0] === w2[0] && w1[1] === w2[1] && w1[2] === w2[2]) console.log("PASS 同状态重复render不重写DOM");
+  else { console.log("FAIL 同状态重复render不重写DOM", w1, w2); fail++; }
 
   console.log(fail === 0 ? "=== popup 渲染单测全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
