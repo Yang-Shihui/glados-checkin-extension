@@ -304,7 +304,7 @@ console.log("PASS spinner 状态");
   };
   await api.render();
   check("仅实时积分成卡", captured["accounts:html"], ["已同步", "积分 150", "可兑 10 天"], []);
-  check("刷新按钮显示已刷新", captured["refresh-points:html"], ["已刷新"], []);
+  check("刷新按钮显示已刷新", captured["refresh-points:html"], ["svg", "已刷新"], []);
 
   // 27) 刷新中状态（refreshingPoints 时间戳未过期）
   stubState.storage = { running: false, history: [], refreshingPoints: Date.now() };

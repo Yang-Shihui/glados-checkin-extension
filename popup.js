@@ -11,8 +11,9 @@ let refreshPending = false;
 let refreshLabel = "";
 let refreshTitle = "";
 
-// 版本徽标跟随 manifest，避免每次改版忘记同步
-document.getElementById("ver").textContent = "v" + chrome.runtime.getManifest().version;
+// 刷新积分按钮的图标（内联 SVG，跟文字同色）
+const IC_REFRESH =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
 
 function hhmm(ts) {
   const d = new Date(Number(ts) || Date.now());
@@ -359,9 +360,12 @@ async function render() {
     refreshPending || !!(st.refreshingPoints && Date.now() - st.refreshingPoints < 120000);
   let refreshHtml;
   if (refreshing) refreshHtml = '<span class="spin"></span>刷新中…';
-  else if (refreshLabel) refreshHtml = esc(refreshLabel);
-  else if (st.livePoints && st.livePoints.updatedAt) refreshHtml = `已刷新 ${hhmm(st.livePoints.updatedAt)}`;
-  else refreshHtml = "刷新积分";
+  else if (refreshLabel) {
+    const cls = refreshLabel === "刷新失败" ? "tool-err" : "tool-warn";
+    refreshHtml = IC_REFRESH + `<span class="${cls}">${esc(refreshLabel)}</span>`;
+  } else if (st.livePoints && st.livePoints.updatedAt) {
+    refreshHtml = IC_REFRESH + `已刷新 ${hhmm(st.livePoints.updatedAt)}`;
+  } else refreshHtml = IC_REFRESH + "刷新积分";
   setHtml($refresh, refreshHtml);
   $refresh.disabled = refreshing || !!st.running;
   $refresh.title = refreshTitle || "逐个账号读取最新积分与连签（不签到）";
