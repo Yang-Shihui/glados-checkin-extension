@@ -22,7 +22,7 @@
       --red-line: #F2C4BF;
     }
     * { box-sizing: border-box; }
-    body { width: 380px; margin: 0; font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif; background: var(--paper); color: var(--ink); -webkit-font-smoothing: antialiased; }
+    body { width: 380px; margin: 0; font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif; background: #FFFFFF; color: var(--ink); -webkit-font-smoothing: antialiased; }
     header { display: flex; align-items: center; gap: 8px; padding: 13px 16px 11px; }
     header .logo { width: 22px; height: 22px; border-radius: 6px; display: block; flex-shrink: 0; }
     header h1 { font-size: 15px; margin: 0; font-weight: 700; color: var(--ink); letter-spacing: 0.3px; }
@@ -66,8 +66,8 @@
     details.hint .h-body { line-height: 1.7; margin-top: 6px; }
     details.hint b { color: var(--ink); }
     a { color: var(--emerald-deep); text-decoration: none; font-weight: 600; }
-    /* 最近记录：白底独立区块 */
-    .history { border-top: 1px solid var(--line); background: #FFFFFF; padding: 8px 16px 12px; max-height: 200px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+    /* 最近记录：次要信息退到纸灰底，主区域保持白底 */
+    .history { border-top: 1px solid var(--line); background: var(--paper); padding: 8px 16px 12px; max-height: 200px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
     .history::-webkit-scrollbar { width: 6px; }
     .history::-webkit-scrollbar-thumb { background: #D4DAD5; border-radius: 3px; }
     .history h2 { font-size: 11px; color: var(--muted); margin: 6px 0 4px; font-weight: 600; letter-spacing: 1px; }
