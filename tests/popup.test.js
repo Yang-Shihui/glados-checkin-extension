@@ -311,19 +311,21 @@ console.log("PASS spinner 状态");
   await api.render();
   check("刷新中状态", captured["refresh-points:html"], ["刷新中"], []);
 
-  // 28) 深色主题开关：darkTheme=true 加 html.dark，false 去掉
+  // 28) 深色主题开关：darkTheme=true 加 html.dark + aria-checked=true + 提示切回浅色，false 反之
   stubState.storage = { running: false, history: [], darkTheme: true };
   await api.render();
-  check("深色主题开", String(captured["html:class:dark"]), ["true"], []);
+  check("深色主题开", String(captured["html:class:dark"]) + "|" + captured["theme-toggle:attr:aria-checked"] + "|" + captured["theme-toggle:attr:aria-label"],
+    ["true|true|切换到浅色主题"], []);
   stubState.storage = { running: false, history: [], darkTheme: false };
   await api.render();
-  check("深色主题关", String(captured["html:class:dark"]), ["false"], []);
+  check("深色主题关", String(captured["html:class:dark"]) + "|" + captured["theme-toggle:attr:aria-checked"] + "|" + captured["theme-toggle:attr:aria-label"],
+    ["false|false|切换到深色主题"], []);
 
-  // 29) popup.html 静态样式：图标尺寸、工具条无边框、主按钮墨色、可兑琥珀色
+  // 29) popup.html 静态样式：主题拨钮、图标尺寸、工具条无边框、主按钮墨色、可兑琥珀色
   const html = fs.readFileSync(path.join(__dirname, "..", "popup.html"), "utf8");
   const cssChecks = [
-    ["主题图标放大到17px", html.includes('class="ic-moon"') && html.includes('width="17" height="17"')],
-    ["主题按钮热区28px", html.includes(".icon-btn { width: 28px; height: 28px;")],
+    ["主题开关为胶囊拨钮40x24", html.includes('id="theme-toggle" class="theme-sw" role="switch"') && html.includes("width: 40px; height: 24px;")],
+    ["主题拨钮滑块行程与图标", html.includes("transform: translateX(16px)") && html.includes('width="13" height="13"')],
     ["开关放大到22x12", html.includes(".sw { position: relative; width: 22px; height: 12px;")],
     ["工具条按钮无边框", html.includes("border: 0; border-radius: 8px; background: transparent;")],
     ["主按钮墨色渐变", html.includes("linear-gradient(180deg, var(--cta-top), var(--cta-bot))") && !html.includes("linear-gradient(180deg, #0A7D53, #086947)")],

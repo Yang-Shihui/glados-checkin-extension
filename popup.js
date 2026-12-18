@@ -15,6 +15,17 @@ let refreshTitle = "";
 const IC_REFRESH =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
 
+// 主题拨钮的状态与提示：深色时 aria-checked=true，文案指向"点击后会切到的主题"
+function syncThemeBtn(dark) {
+  if (!$themeBtn) return;
+  const label = dark ? "切换到浅色主题" : "切换到深色主题";
+  if ($themeBtn.setAttribute) {
+    $themeBtn.setAttribute("aria-checked", dark ? "true" : "false");
+    $themeBtn.setAttribute("aria-label", label);
+  }
+  $themeBtn.title = label;
+}
+
 function hhmm(ts) {
   const d = new Date(Number(ts) || Date.now());
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -240,6 +251,7 @@ async function render() {
   if (document.documentElement && document.documentElement.classList) {
     document.documentElement.classList.toggle("dark", !!st.darkTheme);
   }
+  syncThemeBtn(!!st.darkTheme);
 
   // 运行中：实时步骤条；结束：上一次结果；运行被中断（lastResults 为空）时展示中断现场
   const live =
@@ -409,6 +421,7 @@ $themeBtn.addEventListener("click", async () => {
   if (document.documentElement && document.documentElement.classList) {
     document.documentElement.classList.toggle("dark", next);
   }
+  syncThemeBtn(next);
 });
 
 $refresh.addEventListener("click", async () => {
