@@ -13,7 +13,7 @@ let refreshTitle = "";
 
 // 刷新积分按钮的图标（内联 SVG，跟文字同色）
 const IC_REFRESH =
-  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
 
 // 主题拨钮的状态与提示：深色时 aria-checked=true，文案指向"点击后会切到的主题"
 function syncThemeBtn(dark) {

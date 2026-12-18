@@ -304,7 +304,7 @@ console.log("PASS spinner 状态");
   };
   await api.render();
   check("仅实时积分成卡", captured["accounts:html"], ["已同步", "积分 150", "可兑 10 天"], []);
-  check("刷新按钮显示已刷新", captured["refresh-points:html"], ["svg", 'width="14"', "已刷新"], []);
+  check("刷新按钮显示已刷新", captured["refresh-points:html"], ["svg", 'width="16"', "已刷新"], []);
 
   // 27) 刷新中状态（refreshingPoints 时间戳未过期）
   stubState.storage = { running: false, history: [], refreshingPoints: Date.now() };
@@ -326,7 +326,7 @@ console.log("PASS spinner 状态");
   const cssChecks = [
     ["主题开关为胶囊拨钮40x24", html.includes('id="theme-toggle" class="theme-sw" role="switch"') && html.includes("width: 40px; height: 24px;")],
     ["主题拨钮滑块行程与图标", html.includes("transform: translateX(16px)") && html.includes('width="13" height="13"')],
-    ["开关放大到22x12", html.includes(".sw { position: relative; width: 22px; height: 12px;")],
+    ["开关放大到26x14", html.includes(".sw { position: relative; width: 26px; height: 14px;")],
     ["工具条按钮无边框", html.includes("border: 0; border-radius: 8px; background: transparent;")],
     ["主按钮墨色渐变", html.includes("linear-gradient(180deg, var(--cta-top), var(--cta-bot))") && !html.includes("linear-gradient(180deg, #0A7D53, #086947)")],
     ["可兑标签琥珀色", html.includes("background: var(--amber-tint); color: var(--amber);")],

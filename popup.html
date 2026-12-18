@@ -134,14 +134,14 @@
     .tool-btn:hover { background: var(--paper); color: var(--ink); }
     .tool-btn:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
     .tool-btn:disabled { color: var(--muted); background: transparent; cursor: wait; }
-    .tool-btn .spin { width: 11px; height: 11px; border-width: 1.8px; }
+    .tool-btn .spin { width: 12px; height: 12px; border-width: 2px; }
     .tool-btn svg { flex-shrink: 0; display: block; }
     .tool-err { color: var(--red); }
     .tool-warn { color: var(--amber); }
-    .sw { position: relative; width: 22px; height: 12px; border-radius: 999px; background: var(--sw-off); flex-shrink: 0; transition: background 0.15s ease; }
-    .sw::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--sw-knob); transition: transform 0.15s ease; }
+    .sw { position: relative; width: 26px; height: 14px; border-radius: 999px; background: var(--sw-off); flex-shrink: 0; transition: background 0.15s ease; }
+    .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--sw-knob); transition: transform 0.15s ease; }
     .sw.on { background: var(--emerald); }
-    .sw.on::after { transform: translateX(10px); }
+    .sw.on::after { transform: translateX(12px); }
     details.hint { font-size: 11.5px; color: var(--ink-2); margin: 8px 0 8px; }
     details.hint summary { cursor: pointer; color: var(--muted); font-size: 11px; padding: 6px 4px; margin: -6px -4px 0; border-radius: 6px; }
     details.hint summary:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
