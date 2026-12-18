@@ -38,13 +38,19 @@
     details.hint .h-body { line-height: 1.7; margin-top: 6px; }
     details.hint b { color: #374151; }
     a { color: #16a34a; text-decoration: none; font-weight: 600; }
-    .history { border-top: 1px solid #e5e7eb; padding: 8px 16px 12px; max-height: 200px; overflow-y: auto; }
+    .history { border-top: 1px solid #e5e7eb; padding: 8px 16px 12px; max-height: 200px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+    .history::-webkit-scrollbar { width: 6px; }
+    .history::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
     .history h2 { font-size: 11px; color: #9ca3af; margin: 6px 0; font-weight: 600; letter-spacing: 1px; }
-    .item { display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 2; border-bottom: 1px dashed #f0f0f0; min-width: 0; }
+    .item { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; font-size: 12px; border-bottom: 1px dashed #f0f0f0; min-width: 0; }
     .item:last-child { border-bottom: 0; }
+    .item-top { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 1.6; }
     .when { color: #9ca3af; font-size: 11px; flex-shrink: 0; }
-    .item .who { font-weight: 400; font-size: 12px; }
-    .item .st { flex-shrink: 0; display: flex; align-items: center; }
+    .item .who { flex: 1; font-weight: 400; font-size: 12px; }
+    .item .pill { flex-shrink: 0; }
+    .item-sub { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.5; min-width: 0; }
+    .item-sub .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .item-sub .pts { margin-left: auto; flex-shrink: 0; }
     .muted { color: #9ca3af; }
     .restore-note { font-size: 11px; color: #6b7280; margin: 6px 2px 2px; line-height: 1.5; }
     .restore-note.ok { color: #15803d; }

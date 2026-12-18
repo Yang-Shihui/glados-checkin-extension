@@ -152,17 +152,18 @@ function histHtml(h) {
   const when = `${h.trigger === "auto" ? "[自动] " : ""}${(h.date || "").slice(5)} ${h.time || ""}`;
   const gain =
     h.status === "success" && h.points != null && Number(h.points) > 0
-      ? ` <span class="pts">+${esc(h.points)}</span>`
+      ? `<span class="pts">+${esc(h.points)}</span>`
       : "";
   // 还原行把"切回到谁"亮出来（成功类默认不显示详情，还原是唯一有信息量的例外）
   const restoredNote =
-    h.status === "restored" && h.message ? ` <span class="muted">${esc(h.message)}</span>` : "";
+    h.status === "restored" && h.message ? `<span class="muted">${esc(h.message)}</span>` : "";
+  const sub = [balanceHtml(h), restoredNote, gain].filter(Boolean).join("");
   const title = okRow(h) && h.status !== "restored" ? "" : ` title="${esc(fullMsg(h))}"`;
-  return `<div class="item"${title}><span class="when">${esc(
+  return `<div class="item"${title}><div class="item-top"><span class="when">${esc(
     when
-  )}</span><span class="who">${esc(h.who || "")}</span><span class="st">${pillHtml(
+  )}</span><span class="who">${esc(h.who || "")}</span>${pillHtml(
     h.status
-  )}${balanceHtml(h)}${gain}${restoredNote}</span></div>`;
+  )}</div>${sub ? `<div class="item-sub">${sub}</div>` : ""}</div>`;
 }
 
 async function render() {
