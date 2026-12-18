@@ -241,6 +241,21 @@ console.log("PASS spinner 状态");
   if (w1[0] === w2[0] && w1[1] === w2[1] && w1[2] === w2[2]) console.log("PASS 同状态重复render不重写DOM");
   else { console.log("FAIL 同状态重复render不重写DOM", w1, w2); fail++; }
 
+  // 21) 历史行 already 不再写"今日已签"（跨天看旧记录不误导）
+  check("历史行-已签不写今日", api.histHtml({ date: "2026-12-15", time: "16:29", who: "user2@example.com", status: "already", balance: 915, streak: 32 }),
+    ["12-15 16:29", "已签过"], ["今日已签"]);
+
+  // 22) 隔天还没跑时展示的是上次结果：加"上次运行结果（日期）"标注，already 用"已签过"
+  const ystDate = new Date(Date.now() - 86400000).toLocaleDateString("sv-SE");
+  stubState.storage = {
+    lastResults: [{ who: "user1@example.com", status: "already", balance: 585, streak: 5 }],
+    lastResultsDate: ystDate, lastSuccessDate: ystDate, running: false, history: [],
+  };
+  await api.render();
+  check("隔天旧结果标注", captured["accounts:html"],
+    ["上次运行结果（" + ystDate.slice(5) + "）", "已签过"],
+    ["今日已签"]);
+
   console.log(fail === 0 ? "=== popup 渲染单测全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error("测试崩溃:", e); process.exit(1); });

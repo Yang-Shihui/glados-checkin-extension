@@ -50,9 +50,13 @@ const STATUS = {
   unknown: ["未知", "warn", false],
 };
 
-function pillHtml(s) {
+// 历史行 / 隔天旧结果里 already 的"今日"相对过去某天会误导 → 用不带时间指向的文案
+const ALT_LABEL = { already: "已签过" };
+
+function pillHtml(s, alt) {
   const m = STATUS[s] || [s || "未知", "warn", false];
-  return `${m[2] ? '<span class="spin"></span>' : ""}<span class="pill ${m[1]}">${esc(m[0])}</span>`;
+  const label = alt && ALT_LABEL[s] ? ALT_LABEL[s] : m[0];
+  return `${m[2] ? '<span class="spin"></span>' : ""}<span class="pill ${m[1]}">${esc(label)}</span>`;
 }
 
 function fullMsg(r) {
@@ -105,7 +109,8 @@ function renderBanner(st, rows, live, todayGain) {
 }
 
 // 账号卡：两行式——第一行邮箱+状态药丸，第二行积分/连签/当日增量（或失败原因）
-function acctHtml(r) {
+// stale=true 表示这是上次（非今天的）运行结果：already 药丸用"已签过"，避免写成"今日已签"
+function acctHtml(r, stale) {
   const liveRow = ["signing", "switching", "pending"].includes(r.status);
   let sub = "";
   if (okRow(r)) {
@@ -140,7 +145,7 @@ function acctHtml(r) {
   const title = !okRow(r) && !liveRow && fullMsg(r) ? ` title="${esc(fullMsg(r))}"` : "";
   return `<div class="acct"${title}><div class="acct-top"><span class="who">${esc(
     r.who
-  )}</span>${pillHtml(r.status)}</div>${sub ? `<div class="acct-sub">${sub}</div>` : ""}</div>`;
+  )}</span>${pillHtml(r.status, !!stale)}</div>${sub ? `<div class="acct-sub">${sub}</div>` : ""}</div>`;
 }
 
 // 历史行的积分余额 + 连签（取不到就不显示；.detail 限宽防挤爆）
@@ -176,7 +181,8 @@ function histHtml(h) {
   return `<div class="item"${title}><div class="item-top"><span class="when">${esc(
     when
   )}</span><span class="who">${esc(h.who || "")}</span>${pillHtml(
-    h.status
+    h.status,
+    true
   )}</div>${sub ? `<div class="item-sub">${sub}</div>` : ""}</div>`;
 }
 
@@ -236,6 +242,13 @@ async function render() {
   }
 
   renderBanner(st, rows, live, todayGain);
+  // 隔天还没跑时展示的是上次结果：标注"上次运行结果（日期）"，药丸也不用带"今日"的字眼
+  const stale =
+    !live &&
+    !st.running &&
+    !!(st.lastResults && st.lastResults.length) &&
+    !!st.lastResultsDate &&
+    st.lastResultsDate !== todayStr();
   // 还原/还原失败是"会话状态行"，不是账号卡——单独渲染成提示行，避免被当成第三个账号
   const acctRows = rows.filter((r) => r.status !== "restored" && r.status !== "restore-failed");
   const restoreRows = rows.filter((r) => r.status === "restored" || r.status === "restore-failed");
@@ -247,7 +260,10 @@ async function render() {
   // 等待人工验证时给出直达入口（人工接管：一键打开等待中的验证页；用 button 保证键盘可达）
   const waiting = !!(st.running && st.runState && st.runState.challengeNotified);
   const accountsHtml =
-    acctRows.map(acctHtml).join("") +
+    (stale
+      ? `<div class="muted single-hint">上次运行结果（${esc(String(st.lastResultsDate).slice(5))}）</div>`
+      : "") +
+    acctRows.map((r) => acctHtml(r, stale)).join("") +
     restoreNoteHtml(restoreRows) +
     (waiting
       ? '<button type="button" class="restore-note warn verify-btn" id="focus-verify">⚠ 等待人工点击 Cloudflare 验证 · 点此打开验证页</button>'
