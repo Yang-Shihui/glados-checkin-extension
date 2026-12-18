@@ -242,13 +242,19 @@ async function render() {
   }
 
   renderBanner(st, rows, live, todayGain);
-  // 隔天还没跑时展示的是上次结果：标注"上次运行结果（日期）"，药丸也不用带"今日"的字眼
-  const stale =
-    !live &&
-    !st.running &&
-    !!(st.lastResults && st.lastResults.length) &&
-    !!st.lastResultsDate &&
-    st.lastResultsDate !== todayStr();
+  // 隔天还没跑时展示的是上次结果（lastResults 或中断现场 runState 回退）：标注日期、药丸不带"今日"字眼
+  const staleDate =
+    !live && !st.running
+      ? st.lastResults && st.lastResults.length
+        ? st.lastResultsDate || ""
+        : st.runState &&
+            Array.isArray(st.runState.accounts) &&
+            st.runState.accounts.length > 0 &&
+            st.runState.startedAt
+          ? new Date(st.runState.startedAt).toLocaleDateString("sv-SE")
+          : ""
+      : "";
+  const stale = !!staleDate && staleDate !== todayStr();
   // 还原/还原失败是"会话状态行"，不是账号卡——单独渲染成提示行，避免被当成第三个账号
   const acctRows = rows.filter((r) => r.status !== "restored" && r.status !== "restore-failed");
   const restoreRows = rows.filter((r) => r.status === "restored" || r.status === "restore-failed");
@@ -261,7 +267,7 @@ async function render() {
   const waiting = !!(st.running && st.runState && st.runState.challengeNotified);
   const accountsHtml =
     (stale
-      ? `<div class="muted single-hint">上次运行结果（${esc(String(st.lastResultsDate).slice(5))}）</div>`
+      ? `<div class="muted single-hint">上次运行结果（${esc(String(staleDate).slice(5))}）</div>`
       : "") +
     acctRows.map((r) => acctHtml(r, stale)).join("") +
     restoreNoteHtml(restoreRows) +

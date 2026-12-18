@@ -256,6 +256,20 @@ console.log("PASS spinner 状态");
     ["上次运行结果（" + ystDate.slice(5) + "）", "已签过"],
     ["今日已签"]);
 
+  // 23) 没有 lastResults、回退显示中断现场 runState 时：隔天同样要有日期标注 + 已签过
+  stubState.storage = {
+    runState: {
+      active: false,
+      startedAt: Date.now() - 86400000,
+      accounts: [{ who: "user1@example.com", status: "already", balance: 585, streak: 5 }],
+    },
+    lastResults: [], running: false, history: [],
+  };
+  await api.render();
+  check("隔天中断现场标注", captured["accounts:html"],
+    ["上次运行结果（" + ystDate.slice(5) + "）", "已签过"],
+    ["今日已签"]);
+
   console.log(fail === 0 ? "=== popup 渲染单测全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error("测试崩溃:", e); process.exit(1); });
