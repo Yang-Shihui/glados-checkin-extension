@@ -71,10 +71,10 @@ function renderBanner(st, rows, live, todayGain) {
     cls = "ok";
     title = "今日全部已签";
     const parts = [];
-    if (todayGain > 0) parts.push(`今日 +${todayGain}`);
+    if (todayGain > 0) parts.push(`<span class="b-gain">今日 +${todayGain}</span>`);
     const t = (st.history || []).find((h) => h.date === todayStr());
     if (t && t.time) parts.push(`${esc(t.time)} 完成`);
-    sub = parts.join(" · ") || "全部账号签到完成";
+    sub = parts.join('<span class="b-sep">·</span>') || "全部账号签到完成";
   } else if (rows.length && st.lastResultsDate === todayStr()) {
     // 只有"今天的"运行失败才标红——次日早上看到的昨天的全绿结果不吓人
     cls = "err";
