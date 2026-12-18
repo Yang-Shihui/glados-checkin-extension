@@ -255,6 +255,11 @@ async function runMultiCheckin(trigger, runState) {
       .filter((h) => h.date === todayStr() && (h.status === "success" || h.status === "already"))
       .map((h) => h.who)
   );
+  // 当天每个账号最近一条带余额的历史记录：重跑跳过的账号不切换、拿不到实时积分/连签，用它补上
+  const lastKnown = {};
+  for (const h of prevHistory || []) {
+    if (h.date === todayStr() && h.balance != null && h.balance !== "" && !lastKnown[h.who]) lastKnown[h.who] = h;
+  }
 
   // 0) 快照当前 cookie（结束后还原，保证浏览现场不变）——单独存放，
   //    不随每秒的 runState 镜像反复写入
@@ -353,12 +358,16 @@ async function runMultiCheckin(trigger, runState) {
   try {
     for (const acc of others) {
       if (signedToday.has(acc.email)) {
-        results.push({ who: acc.email, status: "already", message: "今日已签（此前已成功）", balance: acc.balance });
+        const prev = lastKnown[acc.email];
+        const bal = acc.balance != null ? acc.balance : prev ? prev.balance : undefined;
+        const strk = prev ? prev.streak : undefined;
+        results.push({ who: acc.email, status: "already", message: "今日已签（此前已成功）", balance: bal, streak: strk });
         runState.accounts.push({
           who: acc.email,
           status: "already",
           detail: "今日已签（此前已成功）",
-          balance: acc.balance,
+          balance: bal,
+          streak: strk,
         });
         await mirror(runState);
         continue;

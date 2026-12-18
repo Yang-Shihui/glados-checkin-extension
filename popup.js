@@ -202,9 +202,23 @@ async function render() {
     todayGain += p;
     gainsByWho[h.who || ""] = (gainsByWho[h.who || ""] || 0) + p;
   }
-  // 给"今日已签"的账号行补上今日收益（真签成功行自带 +X，不重复加）
+  // 当天每个账号最近一条带余额的历史记录：重跑跳过的"今日已签"行不切换、拿不到实时数据，用它回填积分/连签
+  const infoByWho = {};
+  for (const h of st.history || []) {
+    if (h.date === todayStr() && h.balance != null && h.balance !== "" && !infoByWho[h.who]) {
+      infoByWho[h.who] = h;
+    }
+  }
+  // 给"今日已签"的账号行补上今日收益（真签成功行自带 +X，不重复加），缺积分/连签时从历史回填
   for (const r of rows) {
-    if (r.status === "already") r.todayGain = gainsByWho[r.who];
+    if (r.status === "already") {
+      r.todayGain = gainsByWho[r.who];
+      const info = infoByWho[r.who];
+      if (info) {
+        if (r.balance == null || r.balance === "") r.balance = info.balance;
+        if ((r.streak == null || Number(r.streak) <= 0) && info.streak != null) r.streak = info.streak;
+      }
+    }
   }
 
   renderBanner(st, rows, live, todayGain);

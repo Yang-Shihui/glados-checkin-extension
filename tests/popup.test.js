@@ -197,6 +197,24 @@ console.log("PASS spinner 状态");
     ["今日 +6", "今日 +2"],
     ["今日 +8"]);
 
+  // 18) 重跑跳过的"今日已签"账号行（无实时 balance/streak）：从当天历史回填积分/连签
+  stubState.storage = {
+    lastResults: [
+      { who: "user1@example.com", status: "already" },
+      { who: "user2@example.com", status: "already" },
+    ],
+    lastResultsDate: today, lastSuccessDate: today, running: false,
+    history: [
+      { date: today, time: "14:04", who: "user2@example.com", status: "already" },
+      { date: today, time: "14:04", who: "user1@example.com", status: "success", points: 7, balance: 592, streak: 5 },
+      { date: today, time: "14:04", who: "user2@example.com", status: "success", points: 12, balance: 939, streak: 34 },
+    ],
+  };
+  await api.render();
+  check("账号卡-已签回填积分连签", captured["accounts:html"],
+    ["积分 592", "连签 5 天", "积分 939", "连签 34 天"],
+    []);
+
   console.log(fail === 0 ? "=== popup 渲染单测全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error("测试崩溃:", e); process.exit(1); });
