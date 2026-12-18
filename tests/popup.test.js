@@ -304,7 +304,7 @@ console.log("PASS spinner 状态");
   };
   await api.render();
   check("仅实时积分成卡", captured["accounts:html"], ["已同步", "积分 150", "可兑 10 天"], []);
-  check("刷新按钮显示已刷新", captured["refresh-points:html"], ["svg", "已刷新"], []);
+  check("刷新按钮显示已刷新", captured["refresh-points:html"], ["svg", 'width="14"', "已刷新"], []);
 
   // 27) 刷新中状态（refreshingPoints 时间戳未过期）
   stubState.storage = { running: false, history: [], refreshingPoints: Date.now() };
@@ -318,6 +318,21 @@ console.log("PASS spinner 状态");
   stubState.storage = { running: false, history: [], darkTheme: false };
   await api.render();
   check("深色主题关", String(captured["html:class:dark"]), ["false"], []);
+
+  // 29) popup.html 静态样式：图标尺寸、工具条无边框、主按钮墨色、可兑琥珀色
+  const html = fs.readFileSync(path.join(__dirname, "..", "popup.html"), "utf8");
+  const cssChecks = [
+    ["主题图标放大到17px", html.includes('class="ic-moon"') && html.includes('width="17" height="17"')],
+    ["主题按钮热区28px", html.includes(".icon-btn { width: 28px; height: 28px;")],
+    ["开关放大到22x12", html.includes(".sw { position: relative; width: 22px; height: 12px;")],
+    ["工具条按钮无边框", html.includes("border: 0; border-radius: 8px; background: transparent;")],
+    ["主按钮墨色渐变", html.includes("linear-gradient(180deg, var(--cta-top), var(--cta-bot))") && !html.includes("linear-gradient(180deg, #0A7D53, #086947)")],
+    ["可兑标签琥珀色", html.includes("background: var(--amber-tint); color: var(--amber);")],
+  ];
+  for (const [name, ok] of cssChecks) {
+    if (ok) console.log("PASS", name);
+    else { console.log("FAIL", name); fail++; }
+  }
 
   console.log(fail === 0 ? "=== popup 渲染单测全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
