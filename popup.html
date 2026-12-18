@@ -46,6 +46,8 @@
     .acct-top { display: flex; align-items: center; gap: 8px; }
     .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: 0.1px; }
     .acct-sub { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); margin-top: 5px; overflow: hidden; font-variant-numeric: tabular-nums; }
+    /* 积分/连签小标签：浅底 + 加粗，做视觉高亮 */
+    .stat { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--paper); color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 1.6; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .pts { color: var(--emerald-deep); font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; }
     .reason { color: var(--red); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.75; white-space: nowrap; letter-spacing: 0.2px; }
@@ -68,7 +70,7 @@
     details.hint b { color: var(--ink); }
     a { color: var(--emerald-deep); text-decoration: none; font-weight: 600; }
     /* 最近记录：次要信息退到纸灰底，主区域保持白底 */
-    .history { border-top: 1px solid var(--line); background: var(--paper); padding: 8px 16px 12px; max-height: 190px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+    .history { border-top: 1px solid var(--line); background: var(--paper); padding: 8px 16px 12px; max-height: 186px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
     .history::-webkit-scrollbar { width: 6px; }
     .history::-webkit-scrollbar-thumb { background: #D4DAD5; border-radius: 3px; }
     .history h2 { font-size: 11px; color: var(--muted); margin: 6px 0 4px; font-weight: 600; letter-spacing: 1px; }
@@ -80,6 +82,7 @@
     .item .pill { flex-shrink: 0; font-size: 11px; padding: 0 8px; }
     .item-sub { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.5; min-width: 0; font-variant-numeric: tabular-nums; }
     .item-sub .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--muted); }
+    .item-sub .stat { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; padding: 0 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--line); }
     .item-sub .pts { margin-left: auto; flex-shrink: 0; }
     .muted { color: var(--muted); }
     .restore-note { font-size: 11px; color: var(--ink-2); margin: 6px 2px 2px; line-height: 1.5; }

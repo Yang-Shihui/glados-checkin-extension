@@ -122,10 +122,10 @@ function acctHtml(r, stale) {
     if (r.status === "already" && r.todayGain != null && Number(r.todayGain) > 0) {
       parts.push(`<span class="pts">今日 +${esc(r.todayGain)}</span>`);
     }
-    if (r.balance != null && r.balance !== "") parts.push(`积分 ${esc(r.balance)}`);
-    if (r.streak != null && Number(r.streak) > 0) parts.push(`连签 ${esc(r.streak)} 天`);
+    if (r.balance != null && r.balance !== "") parts.push(`<span class="stat">积分 ${esc(r.balance)}</span>`);
+    if (r.streak != null && Number(r.streak) > 0) parts.push(`<span class="stat">连签 ${esc(r.streak)} 天</span>`);
     if (r.status === "restored" && r.detail) parts.push(esc(r.detail));
-    sub = parts.join('<span class="muted"> · </span>');
+    sub = parts.join("");
   } else if (liveRow) {
     sub = esc(r.detail || "");
   } else if (r.status === "restore-failed") {
@@ -152,7 +152,7 @@ function acctHtml(r, stale) {
 function balanceHtml(r) {
   if (r.balance == null || r.balance === "") return "";
   const streak = r.streak != null && Number(r.streak) > 0 ? ` · 连签 ${esc(r.streak)} 天` : "";
-  return `<span class="muted detail">积分 ${esc(r.balance)}${streak}</span>`;
+  return `<span class="stat detail">积分 ${esc(r.balance)}${streak}</span>`;
 }
 
 // 会话还原的独立提示行（非账号卡）
