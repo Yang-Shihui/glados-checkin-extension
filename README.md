@@ -16,9 +16,9 @@
 A Chrome MV3 extension that automatically checks in on [GLaDOS](https://glados.rocks) for multiple linked accounts. It uses GLaDOS's official account-switch API in a real browser session — Cloudflare Turnstile is passed by the browser itself, and when verification needs a human click, the extension focuses the check-in tab and sends a notification so one click resumes the flow. No server, no password, no telemetry.
 
 - Multi-account daily check-in (official `/api/user/accounts/switch` API) and automatic session restore
-- Randomized daily schedule (12:15–12:45 / 19:00–19:20 local time), retry on failure (≤3/day), watchdog for service-worker restarts
+- Randomized daily schedule (12:15–12:45 / 19:00–19:20 local time), retry on failure (≤3/day), watchdog for service-worker restarts, catch-up on browser start within 09:00–23:00
 - Human-in-the-loop Cloudflare verification: notification with one-click tab focus
-- Popup shows per-account email, points, streak, daily gain and history
+- Popup shows per-account email, points, streak, daily gain and history, plus pause/resume, read-only points refresh, redeem hints and a light/dark switch
 
 Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 
@@ -29,7 +29,7 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 - **多账号一起签，签完切回来**：用 GLaDOS 自带的账号切换功能，一个账号一个账号轮流签到，全部签完自动切回你原来的账号
 - **像真人一样操作**：不绕开网页直接调接口，而是真的打开签到页、让浏览器自己走完 Cloudflare 验证；点签到按钮前也会像人一样停 0.8~2.5 秒
 - **遇到人机验证会叫你**：Cloudflare 要确认你是真人时（出现勾选框、点击后 12 秒没结果、或页面卡在「验证中」），会把签到页顶到前面并弹个系统通知，你点一下验证，它自己接着跑
-- **不用管时间**：每天中午和傍晚（12:15～12:45、19:00～19:20 之间随机挑个时刻）自动跑；当天已经签过的账号直接跳过、不会重复点；失败了会自动重试（一天最多 3 次）；第二天打开 Chrome 发现还没签也会补上
+- **不用管时间**：每天中午和傍晚（12:15～12:45、19:00～19:20 之间随机挑个时刻）自动跑；当天已经签过的账号直接跳过、不会重复点；失败了会自动重试（一天最多 3 次）；次日 9:00~23:00 之间打开 Chrome 发现还没签也会补上
 - **不会卡死**：万一浏览器中途把后台停了，一两分钟内也会自动清理干净并记下来
 - **一眼看清结果**：点开扩展图标，顶部直接写着今天签没签完、一共赚了多少分；下面每个账号的邮箱、积分、连签天数、最近记录都列着
 - **面板上的小工具**：可以暂停/恢复自动签到（暂停后手动签仍可用）；点「刷新积分」会逐个账号读最新的积分和连签再切回原账号（只读、不签到）；右上角拨动开关切换深色/浅色主题；积分攒够时账号卡直接标出「可兑 X 天」
@@ -48,7 +48,7 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 2. 打开 Chrome，地址栏输入 `chrome://extensions` 回车，打开右上角的**开发者模式**
 3. 点**加载已解压的扩展程序**，选中刚才解压出来的文件夹
 4. 要多账号一起签：在 GLaDOS 控制台右上角的账号菜单里点**「添加账号」**把其他账号绑上（只用一个账号也行，那就只签当前这个）
-5. 以后有新版本：回到 `chrome://extensions`，点这个扩展卡片上的 **↻** 重新加载就行
+5. 以后有新版本：下载新版 ZIP 覆盖原文件夹，再回到 `chrome://extensions`，点这个扩展卡片上的 **↻** 重新加载就行
 
 ## 它是怎么工作的
 
@@ -68,8 +68,8 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 ## 常见问题
 
 - **面板显示“未登录”**：说明你在 GLaDOS 的登录被踢掉了，去控制台重新登录一下就好
-- **收到“需要人工点一下验证”的通知**：Cloudflare 这次想确认你是真人。点通知上的「去点验证」按钮（或面板里的同名入口）直接跳过去，勾一下验证框，签到会自动继续；验证解决后通知会自己消失。有时页面不显示勾选框、只显示“验证中”，这种等十来秒也会提醒你。这类验证不是天天有，而且本来也不该由脚本代点
-- **签到失败了会怎样**：当天会自动重试（最多 3 次），晚上 19:00 之后还有一次机会；要是全失败了，面板和角标会变红提醒你，第二天打开浏览器还会补签
+- **收到“需要人工点一下验证”的通知**：Cloudflare 这次想确认你是真人。点通知上的「去点验证」按钮（或面板里的验证入口）直接跳过去，勾一下验证框，签到会自动继续；验证解决后通知会自己消失。有时页面不显示勾选框、只显示“验证中”，这种等十来秒也会提醒你。这类验证不是天天有，而且本来也不该由脚本代点
+- **签到失败了会怎样**：当天会自动重试（最多 3 次），晚上 19:00 之后还有一次机会；要是全失败了，面板和角标会变红提醒你，次日 9:00~23:00 之间打开浏览器还会补签
 - **签到的时候页面换成了别的账号？**：正常的，它在挨个给账号签到呢，全部签完（大约 1 分钟）会自动切回来
 - **为什么要在后台开网页，不直接调接口？**：因为新的签到流程要浏览器自己完成 Cloudflare 验证、在页面里算出凭证，直接发请求会被判定为机器
 

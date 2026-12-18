@@ -418,6 +418,12 @@ async function scenarioWatchdog() {
   ok(E.badgeLog.includes("✗"), "角标 ✗");
   ok(E.notifCleared.includes("glados-challenge"), "看门狗清理时验证通知一并清除");
   ok(E.store.runState.challengeNotified === false, "challengeNotified 状态复位");
+
+  // 扩展重载/更新后不残留 cookie 快照与刷新锁（文档承诺"用完就删"）
+  E.store.runSnapshot = [{ name: "gld:sess", value: "orig_sess" }];
+  E.store.refreshingPoints = Date.now();
+  await E.chrome.runtime.onInstalled.fire();
+  ok(!("runSnapshot" in E.store) && !("refreshingPoints" in E.store), "重载时清理残留 cookie 快照与刷新锁");
 }
 
 // ===== 场景 9：刷新积分（只读：逐个官方切换读全部账号，再切回原账号；不签到）=====

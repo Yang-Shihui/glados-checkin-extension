@@ -12,7 +12,7 @@ const COOKIE_DOMAIN = "glados.rocks";
 
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.storage.local.set({ running: false, runState: null, progress: "就绪（扩展已重载）" });
-  try { await chrome.storage.local.remove("refreshingPoints"); } catch (e) {}
+  try { await chrome.storage.local.remove(["refreshingPoints", "runSnapshot"]); } catch (e) {}
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
   // 看门狗按需值班：仅签到运行期间由 startRun 上岗，结束后撤岗（不全天巡逻）
@@ -20,7 +20,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 chrome.runtime.onStartup.addListener(async () => {
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
-  try { await chrome.storage.local.remove("refreshingPoints"); } catch (e) {}
+  try { await chrome.storage.local.remove(["refreshingPoints", "runSnapshot"]); } catch (e) {}
   scheduleNext();
   await sleep(10000); // 等 Chrome 启动后网络就绪
   await maybeRun();   // 当天未签则立即补签
