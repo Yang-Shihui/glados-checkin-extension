@@ -6,13 +6,17 @@ const src = fs.readFileSync(path.join(__dirname, "..", "popup.js"), "utf8");
 const captured = {};
 const elFactory = (id) => ({
   addEventListener() {},
+  setAttribute(k, v) { captured[id + ":attr:" + k] = v; },
   set innerHTML(v) { captured[id + ":html"] = v; captured[id + ":writes"] = (captured[id + ":writes"] || 0) + 1; },
   set textContent(v) { captured[id + ":text"] = v; },
   set className(v) { captured[id + ":cls"] = v; },
 });
 const stubState = { storage: {} };
 const stub = {
-  document: { getElementById: (id) => elFactory(id) },
+  document: {
+    getElementById: (id) => elFactory(id),
+    documentElement: { classList: { toggle(name, on) { captured["html:class:" + name] = on; } } },
+  },
   chrome: {
     runtime: { sendMessage: async () => {}, getManifest: () => ({ version: "test" }) },
     storage: {
@@ -269,6 +273,51 @@ console.log("PASS spinner 状态");
   check("隔天中断现场标注", captured["accounts:html"],
     ["上次运行结果（" + ystDate.slice(5) + "）", "已签过"],
     ["今日已签"]);
+
+  // 24) 自动签到开关：暂停时横幅副文案说明已暂停、开关显示暂停态与 aria-checked=false
+  stubState.storage = { running: false, enabled: false, lastSuccessDate: ystDate, lastResultsDate: ystDate, history: [] };
+  await api.render();
+  check("自动签到暂停文案", captured["banner:html"] + "|" + captured["auto-toggle:html"],
+    ["自动签到已暂停", "自动签到 暂停"], ["随机自动运行"]);
+  check("自动签到开关-aria", String(captured["auto-toggle:attr:aria-checked"]), ["false"], []);
+  stubState.storage = { running: false, enabled: true, lastSuccessDate: ystDate, lastResultsDate: ystDate, history: [] };
+  await api.render();
+  check("自动签到开启文案", captured["auto-toggle:html"], ["自动签到 开"], ["暂停"]);
+
+  // 25) 可兑标签：按最高可兑档（500/200/100 → 100/30/10 天）；不足不显示
+  check("可兑 100 天", api.acctHtml({ who: "u", status: "already", balance: 927, streak: 30 }), ["可兑 100 天"], []);
+  check("可兑 30 天", api.acctHtml({ who: "u", status: "already", balance: 250, streak: 30 }), ["可兑 30 天"], []);
+  check("可兑 10 天", api.acctHtml({ who: "u", status: "already", balance: 120, streak: 30 }), ["可兑 10 天"], []);
+  check("可兑不足", api.acctHtml({ who: "u", status: "already", balance: 99, streak: 30 }), [], ["可兑"]);
+
+  // 26) 实时积分刷新：livePoints 覆盖本轮积分/连签；没有结果行时用实时数据直接成卡（已同步）
+  stubState.storage = {
+    lastResults: [{ who: "user1@example.com", status: "already", balance: 585, streak: 5 }],
+    lastResultsDate: today, lastSuccessDate: today, running: false, history: [],
+    livePoints: { updatedAt: Date.now(), byWho: { "user1@example.com": { balance: 939, streak: 40 } } },
+  };
+  await api.render();
+  check("实时积分覆盖", captured["accounts:html"], ["积分 939", "连签 40 天", "可兑 100 天"], ["积分 585"]);
+  stubState.storage = {
+    running: false, history: [],
+    livePoints: { updatedAt: Date.now(), byWho: { "user1@example.com": { balance: 150, streak: 3 } } },
+  };
+  await api.render();
+  check("仅实时积分成卡", captured["accounts:html"], ["已同步", "积分 150", "可兑 10 天"], []);
+  check("刷新按钮显示已刷新", captured["refresh-points:html"], ["已刷新"], []);
+
+  // 27) 刷新中状态（refreshingPoints 时间戳未过期）
+  stubState.storage = { running: false, history: [], refreshingPoints: Date.now() };
+  await api.render();
+  check("刷新中状态", captured["refresh-points:html"], ["刷新中"], []);
+
+  // 28) 深色主题开关：darkTheme=true 加 html.dark，false 去掉
+  stubState.storage = { running: false, history: [], darkTheme: true };
+  await api.render();
+  check("深色主题开", String(captured["html:class:dark"]), ["true"], []);
+  stubState.storage = { running: false, history: [], darkTheme: false };
+  await api.render();
+  check("深色主题关", String(captured["html:class:dark"]), ["false"], []);
 
   console.log(fail === 0 ? "=== popup 渲染单测全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);

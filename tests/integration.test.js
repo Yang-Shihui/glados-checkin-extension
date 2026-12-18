@@ -235,7 +235,7 @@ function makeEnv(opts = {}) {
     throw new Error("运行超时未结束，progress=" + store.progress);
   }
 
-  return { chrome, store, alarms, switchLog, notifLog, notifCleared, badgeLog, activeLog, tabs, cookieStore, msgLC, alarmLC, waitDone };
+  return { chrome, store, alarms, switchLog, notifLog, notifCleared, badgeLog, activeLog, tabs, cookieStore, accountsState, msgLC, alarmLC, waitDone };
 }
 
 // ===== 场景 1：新鲜日，两账号，真签到 + 切换 + 还原（主路径）=====
@@ -420,6 +420,28 @@ async function scenarioWatchdog() {
   ok(E.store.runState.challengeNotified === false, "challengeNotified 状态复位");
 }
 
+// ===== 场景 9：刷新积分（只读：逐个官方切换读全部账号，再切回原账号；不签到）=====
+async function scenarioRefreshPoints() {
+  console.log("--- 场景 9：刷新积分（全账号只读） ---");
+  const E = makeEnv({});
+  new Function("chrome", src)(E.chrome);
+  let resp = null;
+  await E.msgLC.fire({ cmd: "refreshPoints" }, null, (r) => { resp = r; });
+  const t0 = Date.now();
+  while (!resp && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 100));
+  ok(!!resp && resp.ok === true, "刷新返回 ok", JSON.stringify(resp).slice(0, 160));
+  ok(!!resp && resp.byWho && resp.byWho["orig@example.com"] && resp.byWho["orig@example.com"].balance === 108, "当前账号积分 108");
+  ok(!!resp && resp.byWho && resp.byWho["other@example.com"] && resp.byWho["other@example.com"].balance === 340, "其他账号积分 340（切换读取）");
+  ok(!!resp && resp.byWho["other@example.com"].streak === 5, "其他账号连签 5 天");
+  ok(E.switchLog.join(",") === "333444,111222", "切换读取后已切回原账号", E.switchLog.join(","));
+  ok(E.store.livePoints && E.store.livePoints.byWho && E.store.livePoints.byWho["other@example.com"].balance === 340, "livePoints 已落盘");
+  ok(!("refreshingPoints" in E.store), "刷新锁已释放");
+  ok(!E.store.lastResults || E.store.lastResults.length === 0, "没有产生签到结果（只读不签）");
+  ok(E.accountsState.orig.signed === false && E.accountsState.other.signed === true, "两个账号的签到状态未被改变");
+  ok(Object.keys(E.tabs).length === 0, "标签页已关闭");
+  ok(E.cookieStore["gld:sess|glados.rocks|/"].value === "sess_orig", "会话 cookie 已回到 orig");
+}
+
 (async () => {
   await scenarioFreshSuccess();
   await scenarioNotLoggedIn();
@@ -429,6 +451,7 @@ async function scenarioWatchdog() {
   await scenarioVerifyingStuck();
   await scenarioRerun();
   await scenarioWatchdog();
+  await scenarioRefreshPoints();
   console.log(fail === 0 ? "=== 集成测试全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error("测试崩溃:", e); process.exit(1); });

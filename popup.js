@@ -2,9 +2,22 @@ const $banner = document.getElementById("banner");
 const $accounts = document.getElementById("accounts");
 const $list = document.getElementById("list");
 const $btn = document.getElementById("run");
+const $autoToggle = document.getElementById("auto-toggle");
+const $refresh = document.getElementById("refresh-points");
+const $themeBtn = document.getElementById("theme-toggle");
+
+// 弹窗会话内状态（刷新积分的进行中/反馈）
+let refreshPending = false;
+let refreshLabel = "";
+let refreshTitle = "";
 
 // 版本徽标跟随 manifest，避免每次改版忘记同步
 document.getElementById("ver").textContent = "v" + chrome.runtime.getManifest().version;
+
+function hhmm(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 function todayStr() {
   return new Date().toLocaleDateString("sv-SE");
@@ -26,7 +39,22 @@ function setHtml(el, html) {
 }
 
 function okRow(r) {
-  return r.status === "success" || r.status === "already" || r.status === "restored";
+  return r.status === "success" || r.status === "already" || r.status === "restored" || r.status === "synced";
+}
+
+// 兑换档位（GLaDOS Shop：100 分=10 天 / 200 分=30 天 / 500 分=100 天）
+// 只做面板常显「可兑 X 天」标签，不弹通知
+const REDEEM_TIERS = [
+  [500, 100],
+  [200, 30],
+  [100, 10],
+];
+function redeemDays(bal) {
+  if (bal == null || bal === "") return 0;
+  const n = Number(bal);
+  if (!Number.isFinite(n)) return 0;
+  for (const [min, days] of REDEEM_TIERS) if (n >= min) return days;
+  return 0;
 }
 
 // 状态 → [文案, 药丸色, 是否进行中（转圈）]
@@ -36,6 +64,7 @@ const STATUS = {
   switching: ["切换中", "warn", true],
   success: ["签到成功", "ok", false],
   already: ["今日已签", "ok", false],
+  synced: ["已同步", "ok", false],
   restored: ["已还原", "ok", false],
   "restore-failed": ["未还原", "warn", false],
   "not-logged-in": ["未登录", "warn", false],
@@ -99,6 +128,9 @@ function renderBanner(st, rows, live, todayGain) {
       : "将自动重试，也可点下方按钮立即签到";
   }
 
+  if (cls === "idle" && st.enabled === false) {
+    sub = "自动签到已暂停 · 点下方按钮可手动签到";
+  }
   $banner.className = "banner " + cls;
   setHtml(
     $banner,
@@ -124,6 +156,8 @@ function acctHtml(r, stale) {
     }
     if (r.balance != null && r.balance !== "") parts.push(`<span class="stat">积分 ${esc(r.balance)}</span>`);
     if (r.streak != null && Number(r.streak) > 0) parts.push(`<span class="stat">连签 ${esc(r.streak)} 天</span>`);
+    const rd = redeemDays(r.balance);
+    if (rd && r.status !== "restored") parts.push(`<span class="redeem">可兑 ${rd} 天</span>`);
     if (r.status === "restored" && r.detail) parts.push(esc(r.detail));
     sub = parts.join("");
   } else if (liveRow) {
@@ -195,7 +229,16 @@ async function render() {
     "progress",
     "runState",
     "running",
+    "enabled",
+    "darkTheme",
+    "livePoints",
+    "refreshingPoints",
   ]);
+
+  // 深色主题开关（存 storage；这里把 html.dark 同步上）
+  if (document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.toggle("dark", !!st.darkTheme);
+  }
 
   // 运行中：实时步骤条；结束：上一次结果；运行被中断（lastResults 为空）时展示中断现场
   const live =
@@ -210,6 +253,27 @@ async function render() {
       : st.runState && Array.isArray(st.runState.accounts)
         ? st.runState.accounts
         : [];
+
+  // 实时积分刷新结果（后台逐个账号读的 /api/user/points）：覆盖本轮结果里的积分/连签快照
+  const lp =
+    st.livePoints && st.livePoints.byWho && typeof st.livePoints.byWho === "object"
+      ? st.livePoints.byWho
+      : null;
+  if (lp) {
+    if (!rows.length) {
+      for (const [who, v] of Object.entries(lp)) {
+        if (v) rows.push({ who, status: "synced", balance: v.balance, streak: v.streak });
+      }
+    } else {
+      for (const r of rows) {
+        const v = lp[r.who];
+        if (v && r.status !== "restored" && r.status !== "restore-failed") {
+          if (v.balance != null) r.balance = v.balance;
+          if (v.streak != null) r.streak = v.streak;
+        }
+      }
+    }
+  }
 
   // 今日收益：从历史里汇总今天所有"签到成功"行的 point（重跑的"今日已签"行不计）
   const todayRows = (st.history || []).filter(
@@ -280,9 +344,35 @@ async function render() {
     if (fv) fv.addEventListener("click", () => chrome.runtime.sendMessage({ cmd: "focus" }));
   }
 
+  // 自动签到开关（暂停只影响自动调度；手动按钮仍可用）
+  const autoOn = st.enabled !== false;
+  if (
+    setHtml(
+      $autoToggle,
+      `<span class="sw${autoOn ? " on" : ""}"></span>${autoOn ? "自动签到 开" : "自动签到 暂停"}`
+    )
+  ) {
+    if ($autoToggle.setAttribute) $autoToggle.setAttribute("aria-checked", autoOn ? "true" : "false");
+  }
+  // 刷新积分按钮：进行中 / 最近结果 / 错误反馈
+  const refreshing =
+    refreshPending || !!(st.refreshingPoints && Date.now() - st.refreshingPoints < 120000);
+  let refreshHtml;
+  if (refreshing) refreshHtml = '<span class="spin"></span>刷新中…';
+  else if (refreshLabel) refreshHtml = esc(refreshLabel);
+  else if (st.livePoints && st.livePoints.updatedAt) refreshHtml = `已刷新 ${hhmm(st.livePoints.updatedAt)}`;
+  else refreshHtml = "刷新积分";
+  setHtml($refresh, refreshHtml);
+  $refresh.disabled = refreshing || !!st.running;
+  $refresh.title = refreshTitle || "逐个账号读取最新积分与连签（不签到）";
+  if ($refresh.setAttribute) $refresh.setAttribute("aria-busy", refreshing ? "true" : "false");
+
   if (st.running) {
     $btn.disabled = true;
     $btn.textContent = "签到中…（后台运行，面板自动刷新）";
+  } else if (refreshing) {
+    $btn.disabled = true;
+    $btn.textContent = "刷新积分中…（请稍候）";
   } else {
     $btn.disabled = false;
     $btn.textContent = "立即签到（全部账号）";
@@ -299,6 +389,46 @@ async function render() {
 
 $btn.addEventListener("click", async () => {
   await chrome.runtime.sendMessage({ cmd: "run" });
+  await render();
+});
+
+$autoToggle.addEventListener("click", async () => {
+  const { enabled = true } = await chrome.storage.local.get("enabled");
+  await chrome.storage.local.set({ enabled: !(enabled !== false) });
+  await render();
+});
+
+$themeBtn.addEventListener("click", async () => {
+  const { darkTheme = false } = await chrome.storage.local.get("darkTheme");
+  const next = !darkTheme;
+  await chrome.storage.local.set({ darkTheme: next });
+  if (document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.toggle("dark", next);
+  }
+});
+
+$refresh.addEventListener("click", async () => {
+  if (refreshPending) return;
+  refreshPending = true;
+  refreshLabel = "";
+  refreshTitle = "";
+  await render();
+  let res = null;
+  try {
+    res = await chrome.runtime.sendMessage({ cmd: "refreshPoints" });
+  } catch (e) {
+    res = { ok: false, message: String((e && e.message) || e) };
+  }
+  refreshPending = false;
+  if (res && res.ok) {
+    if (res.restoreOk === false) {
+      refreshLabel = "已刷新 · 未切回";
+      refreshTitle = res.message || "未能切回原账号，可在控制台手动切换";
+    }
+  } else {
+    refreshLabel = "刷新失败";
+    refreshTitle = (res && res.message) || "刷新失败";
+  }
   await render();
 });
 

@@ -12,6 +12,7 @@ const COOKIE_DOMAIN = "glados.rocks";
 
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.storage.local.set({ running: false, runState: null, progress: "就绪（扩展已重载）" });
+  try { await chrome.storage.local.remove("refreshingPoints"); } catch (e) {}
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
   // 看门狗按需值班：仅签到运行期间由 startRun 上岗，结束后撤岗（不全天巡逻）
@@ -19,6 +20,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 chrome.runtime.onStartup.addListener(async () => {
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
+  try { await chrome.storage.local.remove("refreshingPoints"); } catch (e) {}
   scheduleNext();
   await sleep(10000); // 等 Chrome 启动后网络就绪
   await maybeRun();   // 当天未签则立即补签
@@ -56,6 +58,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
   if (msg && msg.cmd === "focus") {
     focusWaitingTab().then((ok) => sendResponse({ ok }));
+    return true;
+  }
+  if (msg && msg.cmd === "refreshPoints") {
+    refreshAllPoints().then(sendResponse);
     return true;
   }
 });
@@ -210,8 +216,9 @@ async function startRun(trigger) {
 }
 
 async function startRunInner(trigger) {
-  const { running = false, runningSince = 0 } = await chrome.storage.local.get(["running", "runningSince"]);
+  const { running = false, runningSince = 0, refreshingPoints = 0 } = await chrome.storage.local.get(["running", "runningSince", "refreshingPoints"]);
   if (running && Date.now() - runningSince < 300000) return; // 5 分钟内的运行锁
+  if (refreshingPoints && Date.now() - refreshingPoints < 120000) return; // 正在刷新积分（会切换账号），避免并发
   const runState = {
     active: true,
     trigger,
@@ -221,6 +228,7 @@ async function startRunInner(trigger) {
     accounts: [], // [{who, status: pending|signing|switching|success|already|failed, detail}]
   };
   await chrome.storage.local.set({ running: true, runningSince: Date.now(), runState, lastResults: [], progress: "启动…" });
+  await chrome.storage.local.remove("livePoints"); // 新一轮开始：旧的实时积分快照作废
   chrome.alarms.create(WATCHDOG, { periodInMinutes: 1 }); // 看门狗按需上岗：仅运行期间每分钟巡逻
   let finalResults = [];
   try {
@@ -241,6 +249,106 @@ async function startRunInner(trigger) {
     await chrome.storage.local.remove("runSnapshot").catch(() => {});
     if (runState.tabId) { try { await chrome.tabs.remove(runState.tabId); } catch (e) {} }
   }
+}
+
+// ===== 实时刷新积分/连签（只读：不签到、不点按钮）=====
+// 弹窗点「刷新积分」时：开后台签到页 → 读当前登录账号 → 逐个官方切换读其他账号 → 切回原账号并核实
+async function refreshAllPoints() {
+  const st0 = await chrome.storage.local.get(["running", "refreshingPoints"]);
+  if (st0.running) return { ok: false, message: "正在签到中，稍后再试" };
+  if (st0.refreshingPoints && Date.now() - st0.refreshingPoints < 120000) {
+    return { ok: false, message: "正在刷新中，请稍候" };
+  }
+  await chrome.storage.local.set({ refreshingPoints: Date.now() });
+  let tab = null;
+  let snapshot = null;
+  let original = {};
+  let switchedAny = false;
+  let restoreOk = true;
+  let message = "";
+  const byWho = {};
+  try {
+    // 并发保护：设完标志再确认没有刚开始的签到运行
+    const st1 = await chrome.storage.local.get("running");
+    if (st1.running) return { ok: false, message: "正在签到中，稍后再试" };
+    snapshot = await chrome.cookies.getAll({ domain: COOKIE_DOMAIN });
+    tab = await chrome.tabs.create({ url: CHECKIN_URL, active: false });
+    await waitTabComplete(tab.id, 40000);
+    try { await exec(tab.id, startAccountsFetch); } catch (e) {}
+    const readCurrent = async () => {
+      try { await exec(tab.id, startUserFetch); } catch (e) {}
+      return parseUserInfo(await awaitResult(tab.id, readUserResult, 12000));
+    };
+    original = await readCurrent();
+    if (original.email) byWho[original.email] = { balance: original.balance, streak: original.streak };
+    if (original.uid == null) {
+      // 取不到原账号 uid 就不切换其他账号，避免无法切回
+      if (!original.email && original.balance == null) message = "未登录或会话已失效";
+    } else {
+      const accRaw = await pollInjected(tab.id, startAccountsFetch, [], readAccountsResult, 15000);
+      let others = [];
+      try {
+        const acc = JSON.parse(accRaw || "null");
+        if (acc && acc.code === 0 && Array.isArray(acc.data)) {
+          others = acc.data
+            .filter((a) => a && (a.userId != null || a.id != null))
+            .map((a) => ({ userId: a.userId ?? a.id, email: a.email || a.username || a.nickname || "" }))
+            .filter((a) => a.userId != null && a.email && !byWho[a.email]);
+        }
+      } catch (e) {}
+      for (const acc of others) {
+        let ok = false;
+        try {
+          const swRaw = await pollInjected(tab.id, startSwitch, [acc.userId], readSwitchResult, 15000);
+          const sw = swRaw ? JSON.parse(swRaw) : {};
+          ok = sw.http === 200 && (sw.code == null || sw.code === 0);
+        } catch (e) {}
+        if (!ok) continue;
+        switchedAny = true;
+        const info = await readCurrent();
+        const email = info.email || acc.email;
+        if (email) byWho[email] = { balance: info.balance, streak: info.streak };
+      }
+    }
+  } catch (e) {
+    message = String((e && e.message) || e);
+  } finally {
+    // 还原原账号（与签到还原同口径）：官方切回 + 身份核实，cookie 快照兜底
+    if (switchedAny && tab) {
+      let restored = false;
+      try {
+        const swRaw = await pollInjected(tab.id, startSwitch, [original.uid], readSwitchResult, 15000);
+        let sw = {};
+        try { if (swRaw) sw = JSON.parse(swRaw); } catch (e) {}
+        restored = sw.http === 200 && (sw.code == null || sw.code === 0);
+      } catch (e) {}
+      try {
+        const back = await fetchUserInfo(tab.id);
+        if (back.email && original.email && back.email === original.email) restored = true;
+      } catch (e) {}
+      if (!restored && snapshot) {
+        try { await restoreCookies(snapshot); } catch (e) {}
+        try {
+          const back = await fetchUserInfo(tab.id);
+          if (back.email && original.email && back.email === original.email) restored = true;
+        } catch (e) {}
+      }
+      restoreOk = restored;
+      if (!restored) message = message || "未能切回原账号，可在控制台手动切换";
+    }
+    if (tab) { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
+    await chrome.storage.local.remove("refreshingPoints").catch(() => {});
+  }
+  const updatedAt = Date.now();
+  const ok = Object.keys(byWho).length > 0;
+  if (ok) await chrome.storage.local.set({ livePoints: { updatedAt, byWho } });
+  return {
+    ok,
+    byWho,
+    updatedAt,
+    restoreOk,
+    message: ok ? (restoreOk ? "" : message) : message || "未取到积分，请先确认已登录",
+  };
 }
 
 // ===== 多账号主流程 =====
