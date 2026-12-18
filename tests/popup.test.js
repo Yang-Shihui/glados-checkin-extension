@@ -215,6 +215,20 @@ console.log("PASS spinner 状态");
     ["积分 592", "连签 5 天", "积分 939", "连签 34 天"],
     []);
 
+  // 19) 等待人工验证入口用 <button>（键盘可达，review P1）+ 空态有引导文案
+  stubState.storage = {
+    running: true,
+    runState: { active: true, challengeNotified: true, accounts: [{ who: "user1@example.com", status: "signing" }] },
+    history: [], lastResultsDate: today, lastSuccessDate: today,
+  };
+  await api.render();
+  check("等待验证入口-按钮语义", captured["accounts:html"],
+    ['<button type="button"', 'id="focus-verify"', "等待人工点击 Cloudflare 验证"],
+    ['<div class="restore-note warn" id="focus-verify"']);
+  check("空态引导文案", captured["list:html"],
+    ["暂无记录——每天 12:15~12:45、19:00~19:20 会自动签到"],
+    []);
+
   console.log(fail === 0 ? "=== popup 渲染单测全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error("测试崩溃:", e); process.exit(1); });

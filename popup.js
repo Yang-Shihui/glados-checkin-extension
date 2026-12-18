@@ -228,15 +228,15 @@ async function render() {
   // 只检测到 1 个账号时的引导提示（开源用户常见困惑点）
   const singleHint =
     !live && acctRows.length === 1 && okRow(acctRows[0])
-      ? '<div class="muted" style="font-size:11px; line-height:1.6; margin:2px 2px 6px;">只检测到 1 个账号——要多账号一起签，请在控制台右上角账号菜单「添加账号」绑定</div>'
+      ? '<div class="muted single-hint">只检测到 1 个账号——要多账号一起签，请在控制台右上角账号菜单「添加账号」绑定</div>'
       : "";
-  // 等待人工验证时给出直达入口（人工接管：一键打开等待中的验证页）
+  // 等待人工验证时给出直达入口（人工接管：一键打开等待中的验证页；用 button 保证键盘可达）
   const waiting = !!(st.running && st.runState && st.runState.challengeNotified);
   $accounts.innerHTML =
     acctRows.map(acctHtml).join("") +
     restoreNoteHtml(restoreRows) +
     (waiting
-      ? '<div class="restore-note warn" id="focus-verify" style="cursor:pointer; font-weight: 600;">⚠ 等待人工点击 Cloudflare 验证 · 点此打开验证页</div>'
+      ? '<button type="button" class="restore-note warn verify-btn" id="focus-verify">⚠ 等待人工点击 Cloudflare 验证 · 点此打开验证页</button>'
       : "") +
     singleHint;
   const fv = document.getElementById("focus-verify");
@@ -253,7 +253,7 @@ async function render() {
   const hist = st.history || [];
   $list.innerHTML = hist.length
     ? hist.map(histHtml).join("")
-    : '<div class="item"><span class="when">暂无记录</span></div>';
+    : '<div class="item"><span class="when">暂无记录——每天 12:15~12:45、19:00~19:20 会自动签到，也可点上方按钮立即签到</span></div>';
 }
 
 $btn.addEventListener("click", async () => {

@@ -14,7 +14,7 @@
       --emerald-deep: #0A7B4F;
       --emerald-tint: #E3F4EC;
       --emerald-line: #B4E2CC;
-      --amber: #B26A16;
+      --amber: #8F5310;
       --amber-tint: #FBF0DE;
       --amber-line: #F0D9B5;
       --red: #B3261E;
@@ -26,7 +26,7 @@
     header { display: flex; align-items: center; gap: 8px; padding: 13px 16px 11px; }
     header .logo { width: 22px; height: 22px; border-radius: 6px; display: block; flex-shrink: 0; }
     header h1 { font-size: 15px; margin: 0; font-weight: 700; color: var(--ink); letter-spacing: 0.3px; }
-    .badge { margin-left: auto; font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.3px; }
+    .badge { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0.3px; }
     .main { padding: 0 16px 12px; }
     /* 状态横幅：浅色渐变卡（翠绿/琥珀/红随状态变）+ 标题前状态圆点 */
     .banner { position: relative; overflow: hidden; border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; border: 1px solid var(--line); background: linear-gradient(135deg, #F4F6F4, #FAFBF9); color: #3C4943; --accent: #8E9994; --ring: rgba(142, 153, 148, 0.22); --sub: #5F6B65; --glow: rgba(0, 0, 0, 0.03); }
@@ -53,30 +53,31 @@
     .pill.warn { background: var(--amber-tint); color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber-line); }
     .pill.err { background: var(--red-tint); color: var(--red); box-shadow: inset 0 0 0 1px var(--red-line); }
     .pill.muted { background: #EEF1EE; color: #66706B; box-shadow: inset 0 0 0 1px #E0E4E0; }
-    .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid rgba(178, 106, 22, 0.28); border-top-color: var(--amber); border-radius: 50%; animation: rot 0.8s linear infinite; flex-shrink: 0; vertical-align: -1px; }
+    .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid rgba(143, 83, 16, 0.28); border-top-color: var(--amber); border-radius: 50%; animation: rot 0.8s linear infinite; flex-shrink: 0; vertical-align: -1px; }
     @keyframes rot { to { transform: rotate(360deg); } }
-    /* 主按钮：亮翠绿渐变实心 */
-    button { width: 100%; padding: 11px 0; border: 0; border-radius: 11px; background: linear-gradient(180deg, #14AE74, #0B8A5A); color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 1px; font-family: inherit; box-shadow: 0 6px 14px -8px rgba(11, 138, 90, 0.65); transition: filter 0.15s ease, transform 0.05s ease; }
-    button:hover { filter: brightness(1.05); }
-    button:active { transform: translateY(1px); }
-    button:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
-    button:disabled { background: #DDE2DD; color: #5D6661; box-shadow: none; cursor: wait; transform: none; }
+    /* 主按钮：深一档亮翠绿渐变（白字对比度 4.8~6.3:1） */
+    #run { width: 100%; padding: 11px 0; border: 0; border-radius: 11px; background: linear-gradient(180deg, #0A7D53, #086947); color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: 1px; font-family: inherit; box-shadow: 0 6px 14px -8px rgba(8, 105, 71, 0.55); transition: filter 0.15s ease, transform 0.05s ease; }
+    #run:hover { filter: brightness(1.05); }
+    #run:active { transform: translateY(1px); }
+    #run:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
+    #run:disabled { background: #DDE2DD; color: #5D6661; box-shadow: none; cursor: wait; transform: none; }
     details.hint { font-size: 11.5px; color: var(--ink-2); margin: 10px 0 12px; }
-    details.hint summary { cursor: pointer; color: var(--muted); font-size: 11px; outline: none; }
+    details.hint summary { cursor: pointer; color: var(--muted); font-size: 11px; padding: 6px 4px; margin: -6px -4px 0; border-radius: 6px; }
+    details.hint summary:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
     details.hint .h-body { line-height: 1.7; margin-top: 6px; }
     details.hint b { color: var(--ink); }
     a { color: var(--emerald-deep); text-decoration: none; font-weight: 600; }
     /* 最近记录：次要信息退到纸灰底，主区域保持白底 */
-    .history { border-top: 1px solid var(--line); background: var(--paper); padding: 8px 16px 12px; max-height: 200px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+    .history { border-top: 1px solid var(--line); background: var(--paper); padding: 8px 16px 12px; max-height: 190px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
     .history::-webkit-scrollbar { width: 6px; }
     .history::-webkit-scrollbar-thumb { background: #D4DAD5; border-radius: 3px; }
     .history h2 { font-size: 11px; color: var(--muted); margin: 6px 0 4px; font-weight: 600; letter-spacing: 1px; }
     .item { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 5px; font-size: 12px; border-bottom: 1px solid #DEE3DE; min-width: 0; }
     .item:last-child { border-bottom: 0; }
     .item-top { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 1.55; }
-    .when { color: #66726C; font-size: 10.5px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .when { color: #66726C; font-size: 11px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
     .item .who { flex: 1; font-weight: 500; font-size: 12px; color: var(--ink); }
-    .item .pill { flex-shrink: 0; font-size: 10.5px; padding: 0 8px; }
+    .item .pill { flex-shrink: 0; font-size: 11px; padding: 0 8px; }
     .item-sub { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.5; min-width: 0; font-variant-numeric: tabular-nums; }
     .item-sub .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--muted); }
     .item-sub .pts { margin-left: auto; flex-shrink: 0; }
@@ -84,6 +85,15 @@
     .restore-note { font-size: 11px; color: var(--ink-2); margin: 6px 2px 2px; line-height: 1.5; }
     .restore-note.ok { color: var(--emerald-deep); }
     .restore-note.warn { color: var(--amber); }
+    .verify-btn { display: block; width: 100%; border: 0; background: transparent; padding: 6px 2px; margin: 4px 0 2px; text-align: left; font-family: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.5; color: var(--amber); cursor: pointer; border-radius: 6px; }
+    .verify-btn:hover { text-decoration: underline; }
+    .verify-btn:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    .single-hint { font-size: 11px; line-height: 1.6; margin: 2px 2px 6px; }
+    @media (prefers-reduced-motion: reduce) {
+      .spin { animation: none; }
+      #run { transition: none; }
+      #run:active { transform: none; }
+    }
   </style>
 </head>
 <body>
