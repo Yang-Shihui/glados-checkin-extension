@@ -692,6 +692,9 @@ async function refreshPointsAfterCheckin(tabId, row, r) {
     row.balance != null && row.balance !== "" && Number.isFinite(Number(row.balance)) ? Number(row.balance) : null;
   const beforeStreak =
     row.streak != null && row.streak !== "" && Number.isFinite(Number(row.streak)) ? Number(row.streak) : null;
+  // 先乐观更新：即使接下来读接口前 SW 恰好被回收，看门狗写入历史的也是签到后的值
+  if (before != null && gain != null) row.balance = before + gain;
+  if (beforeStreak != null) row.streak = beforeStreak + 1;
   let fresh = {};
   try {
     fresh = await fetchUserInfo(tabId);
@@ -703,12 +706,13 @@ async function refreshPointsAfterCheckin(tabId, row, r) {
     row.balance = fresh.balance;
     if (fresh.streak != null) row.streak = fresh.streak;
   } else {
-    // 接口没刷新或失败：积分用 签到前+增量 兜底；连签若还是旧值则 +1（成功签到一天）
-    if (before != null && gain != null) row.balance = before + gain;
-    else if (fresh.balance != null) row.balance = fresh.balance;
-    if (fresh.streak != null && Number(fresh.streak) !== beforeStreak) row.streak = fresh.streak;
-    else if (beforeStreak != null) row.streak = beforeStreak + 1;
+    // 接口没刷新或失败：保留乐观兜底；若接口给出不同的连签值以接口为准
+    if (fresh.balance != null && before == null) row.balance = fresh.balance;
+    if (fresh.streak != null && beforeStreak != null && Number(fresh.streak) !== beforeStreak) {
+      row.streak = fresh.streak;
+    }
   }
+  if (fresh.streak != null && beforeStreak == null) row.streak = fresh.streak;
 }
 
 // 在任意嵌套对象里找第一个含 point 的数字/数字串字段（积分余额；
