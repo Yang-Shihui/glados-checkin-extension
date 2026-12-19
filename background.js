@@ -460,6 +460,7 @@ async function runMultiCheckin(trigger, runState) {
     return results;
   }
   applyResult(runState, 0, r);
+  if (r.status === "success") await refreshPointsAfterCheckin(tab.id, runState.accounts[0], r);
   results.push({ who: runState.accounts[0].who, balance: runState.accounts[0].balance, streak: runState.accounts[0].streak, ...r });
 
   // 3) 逐个切换 → 签到（当天已签过的账号直接记"今日已签"，不切换不点击）
@@ -526,6 +527,7 @@ async function runMultiCheckin(trigger, runState) {
         continue;
       }
       applyResult(runState, idx, r);
+      if (r.status === "success") await refreshPointsAfterCheckin(tab.id, runState.accounts[idx], r);
       results.push({ who: runState.accounts[idx].who, balance: runState.accounts[idx].balance, streak: runState.accounts[idx].streak, ...r });
     }
   } catch (e) {
@@ -599,6 +601,28 @@ function applyResult(runState, idx, r) {
     .filter(Boolean)
     .join(" · ");
   runState.done = (runState.done || 0) + 1; // 运行级进度：已完成账号数
+}
+
+// 签到成功后刷新该账号的积分/连签：/api/user/points 此时一般已含本次增量；
+// 若接口还没刷新（仍等于签到前余额）或请求失败，则用「签到前积分 + 本次增量」兜底
+async function refreshPointsAfterCheckin(tabId, row, r) {
+  if (!row) return;
+  const gain =
+    r && r.points !== "" && r.points != null && Number.isFinite(Number(r.points)) ? Number(r.points) : null;
+  const before =
+    row.balance != null && row.balance !== "" && Number.isFinite(Number(row.balance)) ? Number(row.balance) : null;
+  let fresh = {};
+  try {
+    fresh = await fetchUserInfo(tabId);
+  } catch (e) {}
+  if (fresh.balance != null && (before == null || Number(fresh.balance) !== before)) {
+    row.balance = fresh.balance;
+  } else if (before != null && gain != null) {
+    row.balance = before + gain;
+  } else if (fresh.balance != null) {
+    row.balance = fresh.balance;
+  }
+  if (fresh.streak != null) row.streak = fresh.streak;
 }
 
 // 在任意嵌套对象里找第一个含 point 的数字/数字串字段（积分余额；

@@ -62,6 +62,10 @@ function makeEnv(opts = {}) {
   function simulateCheckin(page) {
     const acct = accountsState[sessionAccount];
     acct.signed = true;
+    if (!opts.failMarker) {
+      acct.points += 7;
+      acct.streak += 1;
+    }
     page.marker = opts.failMarker
       ? JSON.stringify({ code: 5, reason: "turnstile", message: "Cloudflare verification failed" })
       : JSON.stringify({ code: 0, message: "Check-in success", points: 7 });
@@ -255,7 +259,8 @@ async function scenarioFreshSuccess() {
     JSON.stringify(res[0]).slice(0, 200)
   );
   ok(res[0].who === "orig@example.com", "row0 邮箱来自身份接口");
-  ok(res[0].balance === 108 && res[0].streak === 1, "row0 积分/连签来自 /user/points");
+  ok(res[0].balance === 115 && res[0].streak === 2, "row0 签到后积分/连签刷新为最新（108+7=115，连签 2）");
+  ok(res[0].balance !== 108, "row0 不再停留在签到前余额 108");
   ok(res[1].status === "already" && res[1].who === "other@example.com", "账号1 切换后已签（身份核实）");
   ok(res[1].balance === 340, "账号1 积分 340");
   ok(res[2].status === "restored" && /orig@example.com/.test(res[2].message), "还原行已切回原账号");
@@ -321,6 +326,8 @@ async function scenarioChallenge() {
 
   const res = E.store.lastResults;
   ok(res.some((x) => x.status === "success"), "人工点击验证后签到成功");
+  const suc = res.find((x) => x.status === "success");
+  ok(suc.balance === 115, "接口未即时更新时按 签到前积分+本次增量 兜底（108+7=115）");
   ok(E.notifLog.some((n) => n.title.includes("需要人工")), "提亮前台 + 系统通知");
   ok(
     E.notifLog.some((n) => /需要人工/.test(n.title) && Array.isArray(n.buttons) && n.buttons.length === 2),
