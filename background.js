@@ -521,13 +521,29 @@ async function runMultiCheckin(trigger, runState) {
   if (r.status === "success") await refreshPointsAfterCheckin(tab.id, runState.accounts[0], r);
   results.push({ who: runState.accounts[0].who, balance: runState.accounts[0].balance, streak: runState.accounts[0].streak, ...r });
 
-  // 3) 逐个切换 → 签到（当天已签过的账号直接记"今日已签"，不切换不点击）
+  // 3) 逐个切换 → 签到（当天已签过的账号不点按钮，只读切过去刷新最新积分/连签再切下一个）
   try {
     for (const acc of others) {
       if (signedToday.has(acc.email)) {
         const prev = lastKnown[acc.email];
-        const bal = acc.balance != null ? acc.balance : prev ? prev.balance : undefined;
-        const strk = prev ? prev.streak : undefined;
+        let bal = acc.balance != null ? acc.balance : prev ? prev.balance : undefined;
+        let strk = prev ? prev.streak : undefined;
+        // 只读切换读取最新积分/连签：不加载点击流程、不点任何按钮（不触发 Daily Punch）
+        let swOk = false;
+        try {
+          const swRaw = await pollInjected(tab.id, startSwitch, [acc.userId], readSwitchResult, 15000);
+          let sw = {};
+          try { if (swRaw) sw = JSON.parse(swRaw); } catch (e) {}
+          swOk = sw.http === 200 && (sw.code == null || sw.code === 0);
+        } catch (e) {}
+        if (swOk) {
+          switchedAny = true;
+          try {
+            const info = await fetchUserInfo(tab.id);
+            if (info.balance != null) bal = info.balance;
+            if (info.streak != null) strk = info.streak;
+          } catch (e) {}
+        }
         results.push({ who: acc.email, status: "already", message: "今日已签（此前已成功）", balance: bal, streak: strk });
         runState.accounts.push({
           who: acc.email,

@@ -378,7 +378,7 @@ async function scenarioVerifyingStuck() {
   ok(E.activeLog.includes(true), "标签页被置顶");
 }
 
-// ===== 场景 6：当天已签后的重跑（全部跳过——不点击不切换，防误触押注按钮）=====
+// ===== 场景 6：当天已签后的重跑（不点按钮；只读切过去刷新积分/连签再切回，防误触押注按钮）=====
 async function scenarioRerun() {
   console.log("--- 场景 6：当天已签重跑 ---");
   const E = makeEnv({});
@@ -392,9 +392,13 @@ async function scenarioRerun() {
   await E.waitDone();
 
   const res = E.store.lastResults;
-  ok(res.length === 2, "两行结果（无还原行）", `实际 ${res.length}`);
-  ok(res.every((x) => x.status === "already"), "全部记为今日已签");
-  ok(E.switchLog.length === 0, "没有执行任何切换");
+  ok(res.length === 3, "两行已签 + 一行还原", `实际 ${res.length}`);
+  const alr = res.filter((x) => x.status === "already");
+  ok(alr.length === 2, "全部账号记为今日已签");
+  const oth = res.find((x) => x.who === "other@example.com");
+  ok(oth && oth.balance === 340 && oth.streak === 5, "已签的其他账号只读切换刷新最新积分/连签（不再用旧历史）");
+  ok(E.switchLog.join(",") === "333444,111222", "只读切换读取后切回原账号", E.switchLog.join(","));
+  ok(E.accountsState.orig.signed === false && E.accountsState.other.signed === true, "没有点击任何签到按钮（不触发押注）");
   ok(!("glados-retry" in E.alarms), "无重试闹钟");
   ok(Object.keys(E.tabs).length === 0, "标签页已关闭");
   ok(E.notifLog.some((n) => n.message.includes("2/2")), "通知 2/2 个账号签到成功");
