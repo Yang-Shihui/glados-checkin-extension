@@ -281,6 +281,15 @@ console.log("PASS spinner 状态");
     ["上次运行结果（" + ystDate.slice(5) + "）", "已签过"],
     ["今日已签"]);
 
+  // 23b) 中断现场缺 startedAt 时用 lastResultsDate 兜底 stale 标注
+  stubState.storage = {
+    running: false, history: [], lastResults: [], lastResultsDate: ystDate, lastSuccessDate: ystDate,
+    runState: { active: false, accounts: [{ who: "user1@example.com", status: "already", balance: 10, streak: 1 }] },
+  };
+  await api.render();
+  check("中断现场缺 startedAt 用 lastResultsDate 标注", captured["accounts:html"],
+    ["上次运行结果（" + ystDate.slice(5) + "）", "已签过"], ["今日已签"]);
+
   // 24) 自动签到开关：暂停时横幅副文案说明已暂停、开关显示暂停态与 aria-checked=false
   stubState.storage = { running: false, enabled: false, lastSuccessDate: ystDate, lastResultsDate: ystDate, history: [] };
   await api.render();

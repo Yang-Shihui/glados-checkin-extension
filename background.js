@@ -12,7 +12,7 @@ const COOKIE_DOMAIN = "glados.rocks";
 
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.storage.local.set({ running: false, runState: null, progress: "就绪（扩展已重载）" });
-  try { await chrome.storage.local.remove(["refreshingPoints", "runSnapshot"]); } catch (e) {}
+  try { await chrome.storage.local.remove(["refreshingPoints", "refreshLockId", "runSnapshot"]); } catch (e) {}
   try { chrome.alarms.clear(WATCHDOG); } catch (e) {} // 重载会终止运行：撤掉可能残留的每分钟看门狗
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
@@ -21,7 +21,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 chrome.runtime.onStartup.addListener(async () => {
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
-  try { await chrome.storage.local.remove(["refreshingPoints", "runSnapshot"]); } catch (e) {}
+  try { await chrome.storage.local.remove(["refreshingPoints", "refreshLockId", "runSnapshot"]); } catch (e) {}
   scheduleNext();
   await sleep(10000); // 等 Chrome 启动后网络就绪
   await maybeRun();   // 当天未签则立即补签
@@ -165,6 +165,7 @@ async function watchdog() {
   if (!runState || !runState.active) return;
   if (Date.now() - (runState.heartbeat || 0) < 90000) return; // 心跳正常
   // 心跳停止 → 运行已死：标记中断行、还原 cookie 现场、关标签页、记历史、撤岗
+  const startDate = runState.startedAt ? new Date(runState.startedAt).toLocaleDateString("sv-SE") : todayStr();
   runState.active = false;
   runState.challengeNotified = false;
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
@@ -180,8 +181,22 @@ async function watchdog() {
     try { await restoreCookies(runSnapshot); } catch (e) {}
   }
   const { history = [] } = await chrome.storage.local.get("history");
+  // 中断前已签完的账号先落进历史：今日收益/已签去重不能因为 SW 被杀而丢
+  const partial = (runState.accounts || [])
+    .filter((a) => a && (a.status === "success" || a.status === "already") && a.who)
+    .map((a) => ({
+      date: startDate,
+      time: a.time || new Date(runState.startedAt || Date.now()).toTimeString().slice(0, 5),
+      trigger: runState.trigger,
+      who: a.who,
+      balance: a.balance ?? "",
+      streak: a.streak,
+      status: a.status,
+      message: a.detail || "",
+      points: a.points ?? "",
+    }));
   const entry = {
-    date: todayStr(),
+    date: startDate,
     time: new Date().toTimeString().slice(0, 5),
     trigger: runState.trigger,
     who: "看门狗",
@@ -193,8 +208,8 @@ async function watchdog() {
     runState,
     running: false,
     runningSince: 0,
-    lastResultsDate: todayStr(),
-    history: [entry, ...history].slice(0, 60),
+    lastResultsDate: startDate,
+    history: [entry, ...partial, ...history].slice(0, 60),
     progress: "运行被浏览器中断，已重置——下个时段自动重试",
   });
   await chrome.storage.local.remove("runSnapshot").catch(() => {});
@@ -262,7 +277,18 @@ async function refreshAllPoints() {
   if (st0.refreshingPoints && Date.now() - st0.refreshingPoints < 120000) {
     return { ok: false, message: "正在刷新中，请稍候" };
   }
-  await chrome.storage.local.set({ refreshingPoints: Date.now() });
+  const lockId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  let lastBeat = Date.now();
+  await chrome.storage.local.set({ refreshingPoints: lastBeat, refreshLockId: lockId });
+  // 长流程（多账号/慢网）定期续租，避免 120 秒租约在运行中被误判过期；锁被接管后不再抢写
+  const touchLock = async () => {
+    try {
+      const cur = await chrome.storage.local.get(["refreshLockId"]);
+      if (cur.refreshLockId !== lockId) return;
+      lastBeat = Date.now();
+      await chrome.storage.local.set({ refreshingPoints: lastBeat });
+    } catch (e) {}
+  };
   let tab = null;
   let snapshot = null;
   let original = {};
@@ -280,10 +306,13 @@ async function refreshAllPoints() {
     snapshot = await chrome.cookies.getAll({ domain: COOKIE_DOMAIN });
     tab = await chrome.tabs.create({ url: CHECKIN_URL, active: false });
     await waitTabComplete(tab.id, 40000);
+    await touchLock();
     try { await exec(tab.id, startAccountsFetch); } catch (e) {}
     const readCurrent = async () => {
       try { await exec(tab.id, startUserFetch); } catch (e) {}
-      return parseUserInfo(await awaitResult(tab.id, readUserResult, 12000));
+      const ui = parseUserInfo(await awaitResult(tab.id, readUserResult, 12000));
+      await touchLock();
+      return ui;
     };
     original = await readCurrent();
     if (original.email && original.balance != null) byWho[original.email] = { balance: original.balance, streak: original.streak };
@@ -293,6 +322,7 @@ async function refreshAllPoints() {
       if (!original.email && original.balance == null) message = "未登录或会话已失效";
     } else {
       const accRaw = await pollInjected(tab.id, startAccountsFetch, [], readAccountsResult, 15000);
+      await touchLock();
       let others = [];
       try {
         const acc = JSON.parse(accRaw || "null");
@@ -307,6 +337,7 @@ async function refreshAllPoints() {
       }
       expected = 1 + others.length;
       for (const acc of others) {
+        await touchLock();
         let ok = false;
         try {
           const swRaw = await pollInjected(tab.id, startSwitch, [acc.userId], readSwitchResult, 15000);
@@ -327,6 +358,7 @@ async function refreshAllPoints() {
   } catch (e) {
     message = String((e && e.message) || e);
   } finally {
+    await touchLock();
     // 还原原账号（与签到还原同口径）：官方切回 + 身份核实，cookie 快照兜底
     if (switchedAny && tab) {
       let restored = false;
@@ -351,13 +383,17 @@ async function refreshAllPoints() {
       if (!restored) message = message || "未能切回原账号，可在控制台手动切换";
     }
     if (tab) { try { await chrome.tabs.remove(tab.id); } catch (e) {} }
-    await chrome.storage.local.remove("refreshingPoints").catch(() => {});
+    try {
+      const cur = await chrome.storage.local.get(["refreshLockId"]);
+      if (cur.refreshLockId === lockId) await chrome.storage.local.remove(["refreshingPoints", "refreshLockId"]);
+    } catch (e) {}
   }
   const updatedAt = Date.now();
   const count = Object.keys(byWho).length;
   const ok = count > 0;
   const partial = ok && (failures > 0 || listUnknown);
   if (ok) await chrome.storage.local.set({ livePoints: { updatedAt, byWho } });
+  else await chrome.storage.local.remove("livePoints").catch(() => {}); // 彻底失败：旧快照不再冒充最新
   if (partial && !message) {
     message = listUnknown ? "账号列表获取失败，只刷新了当前账号" : `部分账号未刷新（${count}/${expected}）`;
   }
@@ -499,6 +535,8 @@ async function runMultiCheckin(trigger, runState) {
           detail: "今日已签（此前已成功）",
           balance: bal,
           streak: strk,
+          points: "",
+          time: new Date().toTimeString().slice(0, 5),
         });
         runState.done = (runState.done || 0) + 1;
         await mirror(runState);
@@ -623,6 +661,8 @@ function applyResult(runState, idx, r) {
   ]
     .filter(Boolean)
     .join(" · ");
+  row.points = r.points !== undefined && r.points !== null ? r.points : "";
+  row.time = new Date().toTimeString().slice(0, 5);
   runState.done = (runState.done || 0) + 1; // 运行级进度：已完成账号数
 }
 

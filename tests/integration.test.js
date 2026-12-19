@@ -407,26 +407,37 @@ async function scenarioWatchdog() {
   const E = makeEnv({});
   new Function("chrome", src)(E.chrome);
   const tab = await E.chrome.tabs.create({ url: CHECKIN_URL, active: false });
+  const ystStr = new Date(Date.now() - 86400000).toLocaleDateString("sv-SE");
   E.store.runState = {
     active: true,
     trigger: "auto",
     tabId: tab.id,
+    startedAt: Date.now() - 86400000, // 跨午夜：前一天开始、今天才被看门狗清理
     heartbeat: Date.now() - 100000, // 心跳已死 100 秒
     challengeNotified: true, // 死前正在等人工验证 → 通知也挂着
-    accounts: [{ who: "orig@example.com", status: "signing" }],
+    accounts: [
+      { who: "other@example.com", status: "success", detail: "+7", balance: 347, streak: 6, points: 7, time: "12:30" },
+      { who: "orig@example.com", status: "signing" },
+    ],
     snapshot: [{ name: "gld:sess", value: "orig_sess", domain: "glados.rocks", path: "/", secure: true }],
   };
   E.store.running = true;
   await E.alarmLC.fire({ name: "glados-watchdog" });
 
   ok(E.store.runState.active === false, "看门狗判死运行");
-  ok(E.store.runState.accounts[0].status === "failed", "中断行标记失败");
+  ok(E.store.runState.accounts[1].status === "failed", "中断行标记失败");
   ok(E.store.running === false, "运行锁已释放");
   ok("glados-retry" in E.alarms, "中断挂重试闹钟");
   ok(Object.keys(E.tabs).length === 0, "残留标签页已关");
   ok(E.badgeLog.includes("✗"), "角标 ✗");
   ok(E.notifCleared.includes("glados-challenge"), "看门狗清理时验证通知一并清除");
   ok(E.store.runState.challengeNotified === false, "challengeNotified 状态复位");
+  ok(E.store.lastResultsDate === ystStr, "跨午夜中断的 lastResultsDate 用开始日期（不误报今日失败）");
+  ok(
+    E.store.history.some((h) => h.who === "other@example.com" && h.status === "success" && h.points === 7 && h.balance === 347),
+    "中断前已成功账号写入历史（当日积分不丢）"
+  );
+  ok(E.store.history[0].who === "看门狗" && E.store.history[0].date === ystStr, "看门狗中断行在最前且日期为开始日");
 
   // 扩展重载/更新后不残留 cookie 快照与刷新锁，并撤掉可能残留的看门狗闹钟
   E.store.runSnapshot = [{ name: "gld:sess", value: "orig_sess" }];
@@ -452,11 +463,24 @@ async function scenarioRefreshPoints() {
   ok(!!resp && resp.byWho["other@example.com"].streak === 5, "其他账号连签 5 天");
   ok(E.switchLog.join(",") === "333444,111222", "切换读取后已切回原账号", E.switchLog.join(","));
   ok(E.store.livePoints && E.store.livePoints.byWho && E.store.livePoints.byWho["other@example.com"].balance === 340, "livePoints 已落盘");
-  ok(!("refreshingPoints" in E.store), "刷新锁已释放");
+  ok(!("refreshingPoints" in E.store) && !("refreshLockId" in E.store), "刷新锁已释放");
+  ok(resp && resp.partial === false, "全部账号成功时不标 partial");
   ok(!E.store.lastResults || E.store.lastResults.length === 0, "没有产生签到结果（只读不签）");
   ok(E.accountsState.orig.signed === false && E.accountsState.other.signed === true, "两个账号的签到状态未被改变");
   ok(Object.keys(E.tabs).length === 0, "标签页已关闭");
   ok(E.cookieStore["gld:sess|glados.rocks|/"].value === "sess_orig", "会话 cookie 已回到 orig");
+
+  // 彻底失败（未登录）：清掉旧 livePoints，不让旧快照冒充最新；锁也释放
+  const E2 = makeEnv({ loggedOut: true });
+  E2.store.livePoints = { updatedAt: Date.now(), byWho: { "orig@example.com": { balance: 999, streak: 9 } } };
+  new Function("chrome", src)(E2.chrome);
+  let resp2 = null;
+  await E2.msgLC.fire({ cmd: "refreshPoints" }, null, (r) => { resp2 = r; });
+  const t1 = Date.now();
+  while (!resp2 && Date.now() - t1 < 30000) await new Promise((r) => setTimeout(r, 100));
+  ok(!!resp2 && resp2.ok === false, "未登录刷新返回失败");
+  ok(!("livePoints" in E2.store), "刷新彻底失败时清掉旧 livePoints");
+  ok(!("refreshingPoints" in E2.store) && !("refreshLockId" in E2.store), "失败后刷新锁已释放");
 }
 
 (async () => {

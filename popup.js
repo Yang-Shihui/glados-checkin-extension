@@ -328,16 +328,17 @@ async function render() {
 
   renderBanner(st, rows, live, todayGain);
   // 隔天还没跑时展示的是上次结果（lastResults 或中断现场 runState 回退）：标注日期、药丸不带"今日"字眼
+  const fallbackRunDate =
+    st.runState && Array.isArray(st.runState.accounts) && st.runState.accounts.length > 0
+      ? st.runState.startedAt
+        ? new Date(st.runState.startedAt).toLocaleDateString("sv-SE")
+        : st.lastResultsDate || ""
+      : "";
   const staleDate =
     !live && !st.running
       ? st.lastResults && st.lastResults.length
         ? st.lastResultsDate || ""
-        : st.runState &&
-            Array.isArray(st.runState.accounts) &&
-            st.runState.accounts.length > 0 &&
-            st.runState.startedAt
-          ? new Date(st.runState.startedAt).toLocaleDateString("sv-SE")
-          : ""
+        : fallbackRunDate
       : "";
   const stale = !!staleDate && staleDate !== todayStr();
   // 还原/还原失败是"会话状态行"，不是账号卡——单独渲染成提示行，避免被当成第三个账号
