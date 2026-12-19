@@ -10,6 +10,7 @@ const $themeBtn = document.getElementById("theme-toggle");
 let refreshPending = false;
 let refreshLabel = "";
 let refreshTitle = "";
+let refreshLabelAt = 0;
 
 // 刷新积分按钮的图标（内联 SVG，跟文字同色）
 const IC_REFRESH =
@@ -33,6 +34,10 @@ function hhmm(ts) {
 
 function todayStr() {
   return new Date().toLocaleDateString("sv-SE");
+}
+
+function isToday(ts) {
+  return !!ts && new Date(Number(ts)).toLocaleDateString("sv-SE") === todayStr();
 }
 
 function esc(t) {
@@ -128,7 +133,9 @@ function renderBanner(st, rows, live, todayGain) {
     title = "今日全部已签";
     const parts = [];
     if (todayGain > 0) parts.push(`<span class="b-gain">今日 +${todayGain}</span>`);
-    const t = (st.history || []).find((h) => h.date === todayStr());
+    // 完成时间取今天真正签到成功的那一行（重跑的"今日已签"行不算），没有成功行再退回今天第一条
+    const todayHist = (st.history || []).filter((h) => h.date === todayStr());
+    const t = todayHist.find((h) => h.status === "success") || todayHist[0];
     if (t && t.time) parts.push(`${esc(t.time)} 完成`);
     sub = parts.join('<span class="b-sep">·</span>') || "全部账号签到完成";
   } else if (rows.length && st.lastResultsDate === todayStr()) {
@@ -267,10 +274,11 @@ async function render() {
         ? st.runState.accounts
         : [];
 
-  // 实时积分刷新结果（后台逐个账号读的 /api/user/points）：覆盖本轮结果里的积分/连签快照
+  // 实时积分刷新结果（后台逐个账号读的 /api/user/points）：只认今天刷新的，隔天快照不覆盖
+  const lpRaw = st.livePoints;
   const lp =
-    st.livePoints && st.livePoints.byWho && typeof st.livePoints.byWho === "object"
-      ? st.livePoints.byWho
+    lpRaw && isToday(lpRaw.updatedAt) && lpRaw.byWho && typeof lpRaw.byWho === "object"
+      ? lpRaw.byWho
       : null;
   if (lp) {
     if (!rows.length) {
@@ -367,7 +375,12 @@ async function render() {
   ) {
     if ($autoToggle.setAttribute) $autoToggle.setAttribute("aria-checked", autoOn ? "true" : "false");
   }
-  // 刷新积分按钮：进行中 / 最近结果 / 错误反馈
+  // 刷新积分按钮：进行中 / 最近结果 / 错误反馈（反馈 30 秒后自动过期，不长期挂旧错误）
+  if (refreshLabel && refreshLabelAt && Date.now() - refreshLabelAt > 30000) {
+    refreshLabel = "";
+    refreshTitle = "";
+    refreshLabelAt = 0;
+  }
   const refreshing =
     refreshPending || !!(st.refreshingPoints && Date.now() - st.refreshingPoints < 120000);
   let refreshHtml;
@@ -375,7 +388,7 @@ async function render() {
   else if (refreshLabel) {
     const cls = refreshLabel === "刷新失败" ? "tool-err" : "tool-warn";
     refreshHtml = IC_REFRESH + `<span class="${cls}">${esc(refreshLabel)}</span>`;
-  } else if (st.livePoints && st.livePoints.updatedAt) {
+  } else if (lp) {
     refreshHtml = IC_REFRESH + `已刷新 ${hhmm(st.livePoints.updatedAt)}`;
   } else refreshHtml = IC_REFRESH + "刷新积分";
   setHtml($refresh, refreshHtml);
@@ -429,6 +442,7 @@ $refresh.addEventListener("click", async () => {
   refreshPending = true;
   refreshLabel = "";
   refreshTitle = "";
+  refreshLabelAt = 0;
   await render();
   let res = null;
   try {
@@ -441,10 +455,18 @@ $refresh.addEventListener("click", async () => {
     if (res.restoreOk === false) {
       refreshLabel = "已刷新 · 未切回";
       refreshTitle = res.message || "未能切回原账号，可在控制台手动切换";
+      refreshLabelAt = Date.now();
+    } else if (res.partial) {
+      refreshLabel = "已刷新 · 部分";
+      refreshTitle = res.message || "部分账号未取到最新积分";
+      refreshLabelAt = Date.now();
+    } else {
+      refreshLabelAt = 0;
     }
   } else {
     refreshLabel = "刷新失败";
     refreshTitle = (res && res.message) || "刷新失败";
+    refreshLabelAt = Date.now();
   }
   await render();
 });

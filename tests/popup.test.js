@@ -46,10 +46,17 @@ const check = (name, html, mustHave, mustNotHave) => {
 };
 
 // 1) 横幅-成功态（今天已签 + 完成时间）
-api.renderBanner({ lastSuccessDate: today, history: [{ date: today, time: "14:04", status: "already" }] },
+api.renderBanner({ lastSuccessDate: today, history: [{ date: today, time: "14:04", status: "success" }] },
   [{ who: "a@example.com", status: "already", points: 0, balance: 308, streak: 3 }], false);
 check("横幅-成功", captured["banner:cls"] + "|" + captured["banner:html"],
   ["banner ok", "今日全部已签", "14:04 完成"], ["今日 +"]);
+
+// 1b) 横幅-重跑后完成时间仍取今天真正签到成功的那一行
+api.renderBanner({ lastSuccessDate: today, history: [
+  { date: today, time: "15:00", status: "already" },
+  { date: today, time: "12:31", status: "success" },
+]}, [{ who: "a@example.com", status: "already" }], false);
+check("横幅-重跑不覆盖完成时间", captured["banner:html"], ["12:31 完成"], ["15:00 完成"]);
 
 // 2) 横幅-成功态带今日收益（第 4 参数：从历史汇总的今日 point）
 api.renderBanner({ lastSuccessDate: today, history: [{ date: today, time: "14:04", status: "success" }] },
@@ -305,6 +312,16 @@ console.log("PASS spinner 状态");
   await api.render();
   check("仅实时积分成卡", captured["accounts:html"], ["已同步", "积分 150", "可兑 10 天"], []);
   check("刷新按钮显示已刷新", captured["refresh-points:html"], ["svg", 'width="16"', "已刷新"], []);
+
+  // 27b) 隔天 livePoints 不覆盖行、不显示已刷新
+  stubState.storage = {
+    running: false, history: [], lastSuccessDate: yst, lastResultsDate: yst,
+    lastResults: [{ who: "a@example.com", status: "already", balance: 10, streak: 1 }],
+    livePoints: { updatedAt: Date.now() - 86400000, byWho: { "a@example.com": { balance: 999, streak: 9 } } },
+  };
+  await api.render();
+  check("隔天实时积分不覆盖", captured["accounts:html"], ["上次运行结果", "积分 10", "连签 1 天"], ["999", "连签 9 天", "已同步"]);
+  check("隔天刷新按钮不显示已刷新", captured["refresh-points:html"], ["刷新积分"], ["已刷新"]);
 
   // 27) 刷新中状态（refreshingPoints 时间戳未过期）
   stubState.storage = { running: false, history: [], refreshingPoints: Date.now() };

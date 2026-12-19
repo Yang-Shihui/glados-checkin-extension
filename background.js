@@ -13,6 +13,7 @@ const COOKIE_DOMAIN = "glados.rocks";
 chrome.runtime.onInstalled.addListener(async () => {
   await chrome.storage.local.set({ running: false, runState: null, progress: "就绪（扩展已重载）" });
   try { await chrome.storage.local.remove(["refreshingPoints", "runSnapshot"]); } catch (e) {}
+  try { chrome.alarms.clear(WATCHDOG); } catch (e) {} // 重载会终止运行：撤掉可能残留的每分钟看门狗
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
   // 看门狗按需值班：仅签到运行期间由 startRun 上岗，结束后撤岗（不全天巡逻）
@@ -27,7 +28,9 @@ chrome.runtime.onStartup.addListener(async () => {
 });
 
 chrome.alarms.onAlarm.addListener(async (a) => {
-  if (a.name === ALARM) { await maybeRun(); scheduleNext(); }
+  if (a.name === ALARM) {
+    try { await maybeRun(); } finally { scheduleNext(); }
+  }
   if (a.name === WATCHDOG) await watchdog();
   if (a.name === RETRY) await maybeRun();
 });
@@ -266,6 +269,9 @@ async function refreshAllPoints() {
   let switchedAny = false;
   let restoreOk = true;
   let message = "";
+  let listUnknown = false;
+  let failures = 0;
+  let expected = 1;
   const byWho = {};
   try {
     // 并发保护：设完标志再确认没有刚开始的签到运行
@@ -280,7 +286,8 @@ async function refreshAllPoints() {
       return parseUserInfo(await awaitResult(tab.id, readUserResult, 12000));
     };
     original = await readCurrent();
-    if (original.email) byWho[original.email] = { balance: original.balance, streak: original.streak };
+    if (original.email && original.balance != null) byWho[original.email] = { balance: original.balance, streak: original.streak };
+    else failures++;
     if (original.uid == null) {
       // 取不到原账号 uid 就不切换其他账号，避免无法切回
       if (!original.email && original.balance == null) message = "未登录或会话已失效";
@@ -294,8 +301,11 @@ async function refreshAllPoints() {
             .filter((a) => a && (a.userId != null || a.id != null))
             .map((a) => ({ userId: a.userId ?? a.id, email: a.email || a.username || a.nickname || "" }))
             .filter((a) => a.userId != null && a.email && !byWho[a.email]);
-        }
-      } catch (e) {}
+        } else listUnknown = true;
+      } catch (e) {
+        listUnknown = true;
+      }
+      expected = 1 + others.length;
       for (const acc of others) {
         let ok = false;
         try {
@@ -303,11 +313,15 @@ async function refreshAllPoints() {
           const sw = swRaw ? JSON.parse(swRaw) : {};
           ok = sw.http === 200 && (sw.code == null || sw.code === 0);
         } catch (e) {}
-        if (!ok) continue;
+        if (!ok) {
+          failures++;
+          continue;
+        }
         switchedAny = true;
         const info = await readCurrent();
         const email = info.email || acc.email;
-        if (email) byWho[email] = { balance: info.balance, streak: info.streak };
+        if (email && info.balance != null) byWho[email] = { balance: info.balance, streak: info.streak };
+        else failures++;
       }
     }
   } catch (e) {
@@ -340,14 +354,22 @@ async function refreshAllPoints() {
     await chrome.storage.local.remove("refreshingPoints").catch(() => {});
   }
   const updatedAt = Date.now();
-  const ok = Object.keys(byWho).length > 0;
+  const count = Object.keys(byWho).length;
+  const ok = count > 0;
+  const partial = ok && (failures > 0 || listUnknown);
   if (ok) await chrome.storage.local.set({ livePoints: { updatedAt, byWho } });
+  if (partial && !message) {
+    message = listUnknown ? "账号列表获取失败，只刷新了当前账号" : `部分账号未刷新（${count}/${expected}）`;
+  }
   return {
     ok,
     byWho,
     updatedAt,
     restoreOk,
-    message: ok ? (restoreOk ? "" : message) : message || "未取到积分，请先确认已登录",
+    partial,
+    count,
+    total: expected,
+    message: ok ? (restoreOk ? message : message || "未能切回原账号，可在控制台手动切换") : message || "未取到积分，请先确认已登录",
   };
 }
 
@@ -478,6 +500,7 @@ async function runMultiCheckin(trigger, runState) {
           balance: bal,
           streak: strk,
         });
+        runState.done = (runState.done || 0) + 1;
         await mirror(runState);
         continue;
       }
@@ -611,18 +634,25 @@ async function refreshPointsAfterCheckin(tabId, row, r) {
     r && r.points !== "" && r.points != null && Number.isFinite(Number(r.points)) ? Number(r.points) : null;
   const before =
     row.balance != null && row.balance !== "" && Number.isFinite(Number(row.balance)) ? Number(row.balance) : null;
+  const beforeStreak =
+    row.streak != null && row.streak !== "" && Number.isFinite(Number(row.streak)) ? Number(row.streak) : null;
   let fresh = {};
   try {
     fresh = await fetchUserInfo(tabId);
   } catch (e) {}
-  if (fresh.balance != null && (before == null || Number(fresh.balance) !== before)) {
+  const freshBal = fresh.balance != null ? Number(fresh.balance) : null;
+  const apiStale = freshBal == null || (before != null && freshBal === before);
+  if (!apiStale) {
+    // 接口已返回最新值：以接口为准
     row.balance = fresh.balance;
-  } else if (before != null && gain != null) {
-    row.balance = before + gain;
-  } else if (fresh.balance != null) {
-    row.balance = fresh.balance;
+    if (fresh.streak != null) row.streak = fresh.streak;
+  } else {
+    // 接口没刷新或失败：积分用 签到前+增量 兜底；连签若还是旧值则 +1（成功签到一天）
+    if (before != null && gain != null) row.balance = before + gain;
+    else if (fresh.balance != null) row.balance = fresh.balance;
+    if (fresh.streak != null && Number(fresh.streak) !== beforeStreak) row.streak = fresh.streak;
+    else if (beforeStreak != null) row.streak = beforeStreak + 1;
   }
-  if (fresh.streak != null) row.streak = fresh.streak;
 }
 
 // 在任意嵌套对象里找第一个含 point 的数字/数字串字段（积分余额；

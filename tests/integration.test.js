@@ -1,5 +1,5 @@
 // 集成测试：模拟 chrome.* 与 GLaDOS 页面，端到端跑 background.js 的完整状态机
-// 运行：node tests/integration.test.js（约 30~60 秒，纯 Node 无依赖）
+// 运行：node tests/integration.test.js（约 2 分钟，纯 Node 无依赖）
 //
 // 模拟的"服务端"行为：
 //   - 两个绑定账号 orig(111222)/other(333444)，other 今天已签
@@ -328,6 +328,7 @@ async function scenarioChallenge() {
   ok(res.some((x) => x.status === "success"), "人工点击验证后签到成功");
   const suc = res.find((x) => x.status === "success");
   ok(suc.balance === 115, "接口未即时更新时按 签到前积分+本次增量 兜底（108+7=115）");
+  ok(suc.streak === 2, "接口未即时更新时连签也兜底 +1（1→2）");
   ok(E.notifLog.some((n) => n.title.includes("需要人工")), "提亮前台 + 系统通知");
   ok(
     E.notifLog.some((n) => /需要人工/.test(n.title) && Array.isArray(n.buttons) && n.buttons.length === 2),
@@ -397,6 +398,7 @@ async function scenarioRerun() {
   ok(!("glados-retry" in E.alarms), "无重试闹钟");
   ok(Object.keys(E.tabs).length === 0, "标签页已关闭");
   ok(E.notifLog.some((n) => n.message.includes("2/2")), "通知 2/2 个账号签到成功");
+  ok(E.store.runState.done === 2, "跳过账号也计入已完成（done=2）");
 }
 
 // ===== 场景 4：看门狗清理死运行 =====
@@ -426,11 +428,13 @@ async function scenarioWatchdog() {
   ok(E.notifCleared.includes("glados-challenge"), "看门狗清理时验证通知一并清除");
   ok(E.store.runState.challengeNotified === false, "challengeNotified 状态复位");
 
-  // 扩展重载/更新后不残留 cookie 快照与刷新锁（文档承诺"用完就删"）
+  // 扩展重载/更新后不残留 cookie 快照与刷新锁，并撤掉可能残留的看门狗闹钟
   E.store.runSnapshot = [{ name: "gld:sess", value: "orig_sess" }];
   E.store.refreshingPoints = Date.now();
+  E.alarms["glados-watchdog"] = { periodInMinutes: 1 };
   await E.chrome.runtime.onInstalled.fire();
   ok(!("runSnapshot" in E.store) && !("refreshingPoints" in E.store), "重载时清理残留 cookie 快照与刷新锁");
+  ok(!("glados-watchdog" in E.alarms), "重载时撤掉残留看门狗闹钟");
 }
 
 // ===== 场景 9：刷新积分（只读：逐个官方切换读全部账号，再切回原账号；不签到）=====
