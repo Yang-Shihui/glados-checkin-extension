@@ -480,7 +480,7 @@ async function runMultiCheckin(trigger, runState) {
             current: !!(a.current || a.isCurrent || a.is_current),
             balance: findPoints(a),
           }));
-        runState.acctInfo = info;
+        runState.acctInfo = info.filter((x) => !(x.email && ignoredSet.has(String(x.email).toLowerCase())));
         others = info
           .filter((x) => !x.current && !(x.email && ignoredSet.has(String(x.email).toLowerCase()))) // 跳过当前账号与本地移出的账号
           .map((x) => ({ userId: x.userId, email: x.email, balance: x.balance }));

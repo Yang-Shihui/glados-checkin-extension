@@ -511,6 +511,10 @@ async function scenarioIgnored() {
   ok(E.accountsState.orig.signed === true, "当前账号正常签到");
   ok(E.accountsState.other.signed === true, "移出账号未被触碰");
   ok(!(E.store.history || []).some((h) => h.who === "other@example.com"), "移出账号不写今天历史");
+  ok(
+    !(E.store.runState.acctInfo || []).some((x) => x.email === "other@example.com"),
+    "移出账号不计入进度分母（acctInfo 已过滤）"
+  );
 
   let resp = null;
   await E.msgLC.fire({ cmd: "refreshPoints" }, null, (r) => { resp = r; });
