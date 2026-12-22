@@ -196,8 +196,11 @@ function acctHtml(r, stale) {
     }
   }
   const title = !okRow(r) && !liveRow && fullMsg(r) ? ` title="${esc(fullMsg(r))}"` : "";
+  const lowDays = r.leftDays != null && r.leftDays !== "" && Number(r.leftDays) <= 7;
   const leftHtml =
-    r.leftDays != null && r.leftDays !== "" ? `<span class="left-days">剩余 ${esc(r.leftDays)} 天</span>` : "";
+    r.leftDays != null && r.leftDays !== ""
+      ? `<span class="left-days${lowDays ? " low" : ""}">剩余 ${esc(r.leftDays)} 天</span>`
+      : "";
   return `<div class="acct"${title}><div class="acct-top"><span class="who">${esc(
     r.who
   )}</span>${leftHtml}${pillHtml(r.status, !!stale)}</div>${sub ? `<div class="acct-sub">${sub}</div>` : ""}</div>`;

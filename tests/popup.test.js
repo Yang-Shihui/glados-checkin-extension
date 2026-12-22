@@ -96,10 +96,14 @@ check("账号卡-+7",
   ["签到成功", "+7", "积分 315"],
   []);
 
-// 6b) 剩余天数：账号卡首行标签 + 历史行拼接
+// 6b) 剩余天数：账号卡首行轻文字（≤7 天琥珀提示）+ 历史行拼接
 check("账号卡-剩余天数",
   api.acctHtml({ who: "x", status: "already", balance: 939, streak: 35, leftDays: 192 }),
-  ["剩余 192 天", "left-days", "积分 939", "连签 35 天"],
+  ['class="left-days"', "剩余 192 天", "积分 939", "连签 35 天"],
+  ["left-days low"]);
+check("账号卡-剩余天数临期",
+  api.acctHtml({ who: "x", status: "already", balance: 25, streak: 39, leftDays: 4 }),
+  ['class="left-days low"', "剩余 4 天"],
   []);
 check("历史行-剩余天数",
   api.histHtml({ date: "2026-12-19", time: "10:16", who: "x", status: "success", points: 5, balance: 944, streak: 36, leftDays: 192 }),
@@ -366,6 +370,8 @@ console.log("PASS spinner 状态");
     ["工具条按钮无边框", html.includes("border: 0; border-radius: 8px; background: transparent;")],
     ["主按钮墨色渐变", html.includes("linear-gradient(180deg, var(--cta-top), var(--cta-bot))") && !html.includes("linear-gradient(180deg, #0A7D53, #086947)")],
     ["可兑标签琥珀色", html.includes("background: var(--amber-tint); color: var(--amber);")],
+    ["积分/连签无底色", html.includes(".stat { display: inline-block; color: var(--ink-2);") && !html.includes("background: var(--paper); color: var(--ink-2); font-size: 11.5px;")],
+    ["剩余天数无底色+临期琥珀", html.includes(".left-days { display: inline-block; color: var(--muted);") && html.includes(".left-days.low { color: var(--amber); }")],
   ];
   for (const [name, ok] of cssChecks) {
     if (ok) console.log("PASS", name);

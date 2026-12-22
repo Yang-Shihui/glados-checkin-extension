@@ -109,11 +109,12 @@
     .acct { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; box-shadow: 0 1px 2px rgba(16, 20, 19, 0.04); }
     .acct-top { display: flex; align-items: center; gap: 8px; }
     .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: 0.1px; }
-    .acct-sub { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); margin-top: 4px; overflow: hidden; font-variant-numeric: tabular-nums; }
-    /* 账号卡首行右侧的剩余天数标签（与状态药丸并排） */
-    .left-days { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--paper); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 1.6; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-    /* 积分/连签小标签：浅底 + 加粗，做视觉高亮 */
-    .stat { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--paper); color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 1.6; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .acct-sub { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ink-2); margin-top: 4px; overflow: hidden; font-variant-numeric: tabular-nums; }
+    /* 账号卡首行右侧的剩余天数：轻文字不加底色；≤7 天用琥珀色提示快到期 */
+    .left-days { display: inline-block; color: var(--muted); font-size: 11px; font-weight: 600; line-height: 1.6; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .left-days.low { color: var(--amber); }
+    /* 积分/连签：无底色数值文字，靠字重与颜色做高亮（不再加灰底块） */
+    .stat { display: inline-block; color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 1.6; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .redeem { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--amber-tint); color: var(--amber); font-size: 11.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--amber-line); font-variant-numeric: tabular-nums; }
     .pts { color: var(--emerald-deep); font-weight: 700; font-size: 12.5px; font-variant-numeric: tabular-nums; }
     .reason { color: var(--red); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -163,7 +164,7 @@
     .item .pill { flex-shrink: 0; font-size: 11px; padding: 0 8px; }
     .item-sub { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 1.5; min-width: 0; font-variant-numeric: tabular-nums; }
     .item-sub .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; color: var(--muted); }
-    .item-sub .stat { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; padding: 0 6px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+    .item-sub .stat { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
     .item-sub .pts { margin-left: auto; flex-shrink: 0; }
     .muted { color: var(--muted); }
     .restore-note { font-size: 11px; color: var(--ink-2); margin: 6px 2px 2px; line-height: 1.5; }
