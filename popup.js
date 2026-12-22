@@ -205,7 +205,7 @@ function acctHtml(r, stale) {
       ? `<span class="left-days${lowDays ? " low" : ""}">剩余 ${esc(r.leftDays)} 天</span>`
       : "";
   const rmHtml = String(r.who || "").includes("@")
-    ? `<button type="button" class="acct-del" data-remove="${esc(r.who)}" title="移出签到列表（不解除 GLaDOS 绑定）" aria-label="移出 ${esc(r.who)}">×</button>`
+    ? `<button type="button" class="acct-remove" data-remove="${esc(r.who)}" title="移出签到列表（不解除 GLaDOS 绑定）" aria-label="移出 ${esc(r.who)}">移出</button>`
     : "";
   return `<div class="acct"${title}><div class="acct-top"><span class="who">${esc(
     r.who

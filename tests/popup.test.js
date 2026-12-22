@@ -113,7 +113,7 @@ check("历史行-剩余天数",
 // 6c) 本地移出签到账号：卡片有移除按钮；被移出账号不显示卡片、进入恢复列表
 check("账号卡-移除按钮",
   api.acctHtml({ who: "user1@example.com", status: "already", balance: 10 }),
-  ['data-remove="user1@example.com"', "acct-del"],
+  ['data-remove="user1@example.com"', "acct-remove", ">移出<"],
   []);
 check("非邮箱行无移除按钮",
   api.acctHtml({ who: "账号列表", status: "error", message: "x" }),
@@ -407,7 +407,7 @@ console.log("PASS spinner 状态");
     ["积分/连签无底色", html.includes(".stat { display: inline-block; color: var(--ink-2);") && !html.includes("background: var(--paper); color: var(--ink-2); font-size: 11.5px;")],
     ["剩余天数无底色+临期琥珀", html.includes(".left-days { display: inline-block; color: var(--muted);") && html.includes(".left-days.low { color: var(--amber); }")],
     ["添加账号入口", html.includes('id="add-account"') && html.includes("添加账号")],
-    ["账号移除与恢复样式", html.includes(".acct-del") && html.includes(".hidden-block")],
+    ["账号移除与恢复样式", html.includes(".acct-remove") && html.includes(".hidden-block")],
   ];
   for (const [name, ok] of cssChecks) {
     if (ok) console.log("PASS", name);
