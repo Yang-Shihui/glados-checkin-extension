@@ -3,7 +3,7 @@
 纯 Node 脚本，无任何依赖：
 
 ```bash
-node tests/popup.test.js         # popup 渲染函数单测（横幅/账号卡/历史行/今日收益/同步与实时积分/可兑标签/刷新积分/深色主题/开关/XSS/静态样式）
+node tests/popup.test.js         # popup 渲染函数单测（横幅/账号卡/历史行/今日收益/同步与实时积分/剩余天数/可兑标签/刷新积分/深色主题/开关/XSS/静态样式）
 node tests/background.test.js    # background 纯函数单测（积分/邮箱/uid 宽松探测）
 node tests/integration.test.js   # 端到端集成测试（模拟 chrome.* 与 GLaDOS 页面，跑完整签到状态机，约 2 分钟）
 ```

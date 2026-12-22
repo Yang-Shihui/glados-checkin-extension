@@ -96,6 +96,16 @@ check("账号卡-+7",
   ["签到成功", "+7", "积分 315"],
   []);
 
+// 6b) 剩余天数：账号卡首行标签 + 历史行拼接
+check("账号卡-剩余天数",
+  api.acctHtml({ who: "x", status: "already", balance: 939, streak: 35, leftDays: 192 }),
+  ["剩余 192 天", "left-days", "积分 939", "连签 35 天"],
+  []);
+check("历史行-剩余天数",
+  api.histHtml({ date: "2026-12-19", time: "10:16", who: "x", status: "success", points: 5, balance: 944, streak: 36, leftDays: 192 }),
+  ["积分 944 · 连签 36 天 · 剩余 192 天"],
+  []);
+
 // 7) 账号卡：失败 → 截断原因 + tooltip 全文
 const longMsg = "Error in invocation of scripting.executeScript(scripting.ScriptInjection injection): Unexpected property";
 const fHtml = api.acctHtml({ who: "后续账号流程", status: "error", message: longMsg });
@@ -306,20 +316,20 @@ console.log("PASS spinner 状态");
   check("可兑 10 天", api.acctHtml({ who: "u", status: "already", balance: 120, streak: 30 }), ["可兑 10 天"], []);
   check("可兑不足", api.acctHtml({ who: "u", status: "already", balance: 99, streak: 30 }), [], ["可兑"]);
 
-  // 26) 实时积分刷新：livePoints 覆盖本轮积分/连签；没有结果行时用实时数据直接成卡（已同步）
+  // 26) 实时积分刷新：livePoints 覆盖本轮积分/连签/剩余天数；没有结果行时用实时数据直接成卡（已同步）
   stubState.storage = {
-    lastResults: [{ who: "user1@example.com", status: "already", balance: 585, streak: 5 }],
+    lastResults: [{ who: "user1@example.com", status: "already", balance: 585, streak: 5, leftDays: 10 }],
     lastResultsDate: today, lastSuccessDate: today, running: false, history: [],
-    livePoints: { updatedAt: Date.now(), byWho: { "user1@example.com": { balance: 939, streak: 40 } } },
+    livePoints: { updatedAt: Date.now(), byWho: { "user1@example.com": { balance: 939, streak: 40, leftDays: 180 } } },
   };
   await api.render();
-  check("实时积分覆盖", captured["accounts:html"], ["积分 939", "连签 40 天", "可兑 100 天"], ["积分 585"]);
+  check("实时积分覆盖", captured["accounts:html"], ["积分 939", "连签 40 天", "剩余 180 天", "可兑 100 天"], ["积分 585", "剩余 10 天"]);
   stubState.storage = {
     running: false, history: [],
-    livePoints: { updatedAt: Date.now(), byWho: { "user1@example.com": { balance: 150, streak: 3 } } },
+    livePoints: { updatedAt: Date.now(), byWho: { "user1@example.com": { balance: 150, streak: 3, leftDays: 88 } } },
   };
   await api.render();
-  check("仅实时积分成卡", captured["accounts:html"], ["已同步", "积分 150", "可兑 10 天"], []);
+  check("仅实时积分成卡", captured["accounts:html"], ["已同步", "积分 150", "剩余 88 天", "可兑 10 天"], []);
   check("刷新按钮显示已刷新", captured["refresh-points:html"], ["svg", 'width="16"', "已刷新"], []);
 
   // 27b) 隔天 livePoints 不覆盖行、不显示已刷新

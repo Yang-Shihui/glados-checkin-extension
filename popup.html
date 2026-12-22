@@ -110,6 +110,8 @@
     .acct-top { display: flex; align-items: center; gap: 8px; }
     .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: 0.1px; }
     .acct-sub { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); margin-top: 4px; overflow: hidden; font-variant-numeric: tabular-nums; }
+    /* 账号卡首行右侧的剩余天数标签（与状态药丸并排） */
+    .left-days { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--paper); color: var(--ink-2); font-size: 11px; font-weight: 600; line-height: 1.6; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
     /* 积分/连签小标签：浅底 + 加粗，做视觉高亮 */
     .stat { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--paper); color: var(--ink-2); font-size: 11.5px; font-weight: 600; line-height: 1.6; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .redeem { display: inline-block; padding: 1px 6px; border-radius: 6px; background: var(--amber-tint); color: var(--amber); font-size: 11.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--amber-line); font-variant-numeric: tabular-nums; }
@@ -198,13 +200,13 @@
     <button id="run">立即签到（全部账号）</button>
     <div class="tools">
       <button type="button" id="auto-toggle" class="tool-btn" role="switch" aria-checked="true" title="切换自动签到（暂停后仍可手动签到）"><span class="sw on"></span>自动签到</button>
-      <button type="button" id="refresh-points" class="tool-btn" title="逐个账号读取最新积分与连签（不签到）">刷新积分</button>
+      <button type="button" id="refresh-points" class="tool-btn" title="逐个账号读取最新积分/连签/剩余天数（不签到）">刷新积分</button>
     </div>
     <details class="hint">
       <summary>使用说明</summary>
       <div class="h-body">
         每天在 <b>12:15~12:45</b> 与 <b>19:00~19:20</b> 中随机时刻自动运行一轮：用 GLaDOS 官方账号切换接口，给所有已绑定账号各签一次，结束自动切回你的账号。成功日全天只发一轮请求；失败当天自动重试（最多 3 次）；次日 9:00~23:00 间启动 Chrome 发现未签也会补签；点「自动签到」可暂停自动调度（仍可手动立即签到）。<br />
-        点「刷新积分」会逐个账号读取最新积分/连签（只读不签到，结束切回原账号）；积分够兑换时账号卡会标出「可兑 X 天」。<br />
+        点「刷新积分」会逐个账号读取最新积分/连签/剩余天数（只读不签到，结束切回原账号）；积分够兑换时账号卡会标出「可兑 X 天」。<br />
         首次绑定：控制台右上角账号菜单 <b>「添加账号」</b>。<a href="https://glados.rocks/console" target="_blank">打开控制台</a>
       </div>
     </details>

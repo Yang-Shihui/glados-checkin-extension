@@ -191,6 +191,7 @@ async function watchdog() {
       who: a.who,
       balance: a.balance ?? "",
       streak: a.streak,
+      leftDays: a.leftDays ?? "",
       status: a.status,
       message: a.detail || "",
       points: a.points ?? "",
@@ -315,8 +316,9 @@ async function refreshAllPoints() {
       return ui;
     };
     original = await readCurrent();
-    if (original.email && original.balance != null) byWho[original.email] = { balance: original.balance, streak: original.streak };
-    else failures++;
+    if (original.email && original.balance != null) {
+      byWho[original.email] = { balance: original.balance, streak: original.streak, leftDays: original.leftDays };
+    } else failures++;
     if (original.uid == null) {
       // 取不到原账号 uid 就不切换其他账号，避免无法切回
       if (!original.email && original.balance == null) message = "未登录或会话已失效";
@@ -351,7 +353,7 @@ async function refreshAllPoints() {
         switchedAny = true;
         const info = await readCurrent();
         const email = info.email || acc.email;
-        if (email && info.balance != null) byWho[email] = { balance: info.balance, streak: info.streak };
+        if (email && info.balance != null) byWho[email] = { balance: info.balance, streak: info.streak, leftDays: info.leftDays };
         else failures++;
       }
     }
@@ -507,6 +509,7 @@ async function runMultiCheckin(trigger, runState) {
     detail: skip0 ? "今日已签（此前已成功）" : "页面加载中",
     balance: userInfo.balance != null ? userInfo.balance : undefined,
     streak: userInfo.streak != null ? userInfo.streak : undefined,
+    leftDays: userInfo.leftDays != null ? userInfo.leftDays : undefined,
   });
   await mirror(runState);
   let r = skip0
@@ -519,7 +522,7 @@ async function runMultiCheckin(trigger, runState) {
   }
   applyResult(runState, 0, r);
   if (r.status === "success") await refreshPointsAfterCheckin(tab.id, runState.accounts[0], r);
-  results.push({ who: runState.accounts[0].who, balance: runState.accounts[0].balance, streak: runState.accounts[0].streak, ...r });
+  results.push({ who: runState.accounts[0].who, balance: runState.accounts[0].balance, streak: runState.accounts[0].streak, leftDays: runState.accounts[0].leftDays, ...r });
 
   // 3) 逐个切换 → 签到（当天已签过的账号不点按钮，只读切过去刷新最新积分/连签再切下一个）
   try {
@@ -528,7 +531,8 @@ async function runMultiCheckin(trigger, runState) {
         const prev = lastKnown[acc.email];
         let bal = acc.balance != null ? acc.balance : prev ? prev.balance : undefined;
         let strk = prev ? prev.streak : undefined;
-        // 只读切换读取最新积分/连签：不加载点击流程、不点任何按钮（不触发 Daily Punch）
+        let ldays = prev && prev.leftDays != null && prev.leftDays !== "" ? prev.leftDays : undefined;
+        // 只读切换读取最新积分/连签/剩余天数：不加载点击流程、不点任何按钮（不触发 Daily Punch）
         let swOk = false;
         try {
           const swRaw = await pollInjected(tab.id, startSwitch, [acc.userId], readSwitchResult, 15000);
@@ -542,15 +546,17 @@ async function runMultiCheckin(trigger, runState) {
             const info = await fetchUserInfo(tab.id);
             if (info.balance != null) bal = info.balance;
             if (info.streak != null) strk = info.streak;
+            if (info.leftDays != null) ldays = info.leftDays;
           } catch (e) {}
         }
-        results.push({ who: acc.email, status: "already", message: "今日已签（此前已成功）", balance: bal, streak: strk });
+        results.push({ who: acc.email, status: "already", message: "今日已签（此前已成功）", balance: bal, streak: strk, leftDays: ldays });
         runState.accounts.push({
           who: acc.email,
           status: "already",
           detail: "今日已签（此前已成功）",
           balance: bal,
           streak: strk,
+          leftDays: ldays,
           points: "",
           time: new Date().toTimeString().slice(0, 5),
         });
@@ -593,6 +599,7 @@ async function runMultiCheckin(trigger, runState) {
       if (ui.email) runState.accounts[idx].who = ui.email;
       if (ui.balance != null) runState.accounts[idx].balance = ui.balance;
       if (ui.streak != null) runState.accounts[idx].streak = ui.streak;
+      if (ui.leftDays != null) runState.accounts[idx].leftDays = ui.leftDays;
       await mirror(runState);
 
       r = await clickFlowWithRetry(tab.id, idx, runState);
@@ -605,7 +612,7 @@ async function runMultiCheckin(trigger, runState) {
       }
       applyResult(runState, idx, r);
       if (r.status === "success") await refreshPointsAfterCheckin(tab.id, runState.accounts[idx], r);
-      results.push({ who: runState.accounts[idx].who, balance: runState.accounts[idx].balance, streak: runState.accounts[idx].streak, ...r });
+      results.push({ who: runState.accounts[idx].who, balance: runState.accounts[idx].balance, streak: runState.accounts[idx].streak, leftDays: runState.accounts[idx].leftDays, ...r });
     }
   } catch (e) {
     // 枚举/切换环节的意外错误：记录后继续走还原，保证会话现场不丢
@@ -647,6 +654,7 @@ async function runMultiCheckin(trigger, runState) {
         message: `已切回 ${backWho}`,
         balance: back && back.balance,
         streak: back && back.streak,
+        leftDays: back && back.leftDays,
       });
       runState.accounts.push({
         who: "还原",
@@ -654,6 +662,7 @@ async function runMultiCheckin(trigger, runState) {
         detail: `已切回 ${backWho}`,
         balance: back && back.balance,
         streak: back && back.streak,
+        leftDays: back && back.leftDays,
       });
     } else {
       // 还原是锦上添花（切不切都可以）：失败只作提醒，不计成败、不触发重试
@@ -713,6 +722,7 @@ async function refreshPointsAfterCheckin(tabId, row, r) {
     }
   }
   if (fresh.streak != null && beforeStreak == null) row.streak = fresh.streak;
+  if (fresh.leftDays != null) row.leftDays = fresh.leftDays;
 }
 
 // 在任意嵌套对象里找第一个含 point 的数字/数字串字段（积分余额；
@@ -781,17 +791,20 @@ function findUid(obj, depth = 0) {
   return null;
 }
 
-// 解析用户信息原始响应（身份 + 积分 + 连签 + 原账号 uid——官方切回要用）
+// 解析用户信息原始响应（身份 + 积分 + 连签 + 剩余天数 + 原账号 uid——官方切回要用）
 function parseUserInfo(raw) {
   if (!raw) return {};
   try {
     const d = JSON.parse(raw);
     if (!d || !d.ok) return {};
+    const leftDays =
+      d.leftDays != null && d.leftDays !== "" && Number.isFinite(Number(d.leftDays)) ? Number(d.leftDays) : undefined;
     return {
       email: findEmail(d.id) || "",
       uid: findUid(d.id),
       balance: d.balance != null ? d.balance : findPoints(d.id),
       streak: d.streak != null ? d.streak : undefined,
+      leftDays,
     };
   } catch (e) {
     return {};
@@ -1006,6 +1019,7 @@ async function finalizeRun(results, runState, notify) {
     who: x.who,
     balance: x.balance ?? "",
     streak: x.streak,
+    leftDays: x.leftDays ?? "",
     status: x.status,
     message: x.message || "",
     points: x.points ?? "",
@@ -1168,17 +1182,32 @@ function startUserFetch() {
   window.__gladosUser = "PENDING";
   // 已逆向确认（console chunk main~21b3c6c3 的 loadPoints）：
   //   GET /api/user/points → { code, points:总积分, history:流水, streak:连签, games, spinsLeft }
+  // 剩余天数（console 概览卡片）：GET /api/user/status → { code:0, data:{ leftDays, vip, ... } }
   // 身份（当前账号邮箱）：/api/user/accounts 只含其他账号，需用户信息接口——
   //   /api/user/info 在 bundle 中确认存在，另附常见候选；响应含邮箱/用户名才算命中
   (async () => {
+    const statusP = (async () => {
+      try {
+        const r = await fetch("/api/user/status", { headers: { Accept: "application/json" }, credentials: "include" });
+        const d = await r.json();
+        return d && d.code === 0 && d.data && typeof d.data === "object" ? d.data : null;
+      } catch (e) {
+        return null;
+      }
+    })();
     const identity = (async () => {
       for (const u of ["/api/user/info", "/api/user/status", "/api/user/main", "/api/user/me"]) {
         try {
-          const r = await fetch(u, { headers: { Accept: "application/json" }, credentials: "include" });
-          const t = await r.text();
-          let d = null;
-          try { d = JSON.parse(t); } catch (e) { d = null; }
-          const o = d && typeof d === "object" ? (d.data && typeof d.data === "object" ? d.data : d) : null;
+          let o = null;
+          if (u === "/api/user/status") {
+            o = await statusP;
+          } else {
+            const r = await fetch(u, { headers: { Accept: "application/json" }, credentials: "include" });
+            const t = await r.text();
+            let d = null;
+            try { d = JSON.parse(t); } catch (e) { d = null; }
+            o = d && typeof d === "object" ? (d.data && typeof d.data === "object" ? d.data : d) : null;
+          }
           if (o && (o.email || o.username || o.user_name)) return o;
         } catch (e) {}
       }
@@ -1186,6 +1215,7 @@ function startUserFetch() {
     })();
     let balance = null;
     let streak = null;
+    let leftDays = null;
     try {
       const r = await fetch("/api/user/points", { headers: { Accept: "application/json" }, credentials: "include" });
       const d = await r.json();
@@ -1194,12 +1224,18 @@ function startUserFetch() {
         if (d.streak != null) streak = d.streak;
       }
     } catch (e) {}
+    try {
+      const status = await statusP;
+      if (status && status.leftDays != null && status.leftDays !== "" && Number.isFinite(Number(status.leftDays))) {
+        leftDays = Number(status.leftDays);
+      }
+    } catch (e) {}
     const id = await identity;
-    if (!id && balance == null) {
+    if (!id && balance == null && leftDays == null) {
       window.__gladosUser = JSON.stringify({ ok: false });
       return;
     }
-    window.__gladosUser = JSON.stringify({ ok: true, balance, streak, id });
+    window.__gladosUser = JSON.stringify({ ok: true, balance, streak, leftDays, id });
   })();
 }
 

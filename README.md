@@ -18,7 +18,7 @@ A Chrome MV3 extension that automatically checks in on [GLaDOS](https://glados.r
 - Multi-account daily check-in (official `/api/user/accounts/switch` API) and automatic session restore
 - Randomized daily schedule (12:15–12:45 / 19:00–19:20 local time), retry on failure (≤3/day), watchdog for service-worker restarts, catch-up on browser start within 09:00–23:00
 - Human-in-the-loop Cloudflare verification: notification with one-click tab focus
-- Popup shows per-account email, points, streak, daily gain and history, plus pause/resume, read-only points refresh, redeem hints and a light/dark switch
+- Popup shows per-account email, points, streak, remaining days, daily gain and history, plus pause/resume, read-only points refresh, redeem hints and a light/dark switch
 
 Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 
@@ -31,8 +31,8 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 - **遇到人机验证会叫你**：Cloudflare 要确认你是真人时（出现勾选框、点击后 12 秒没结果、或页面卡在「验证中」），会把签到页顶到前面并弹个系统通知，你点一下验证，它自己接着跑
 - **不用管时间**：每天中午和傍晚（12:15～12:45、19:00～19:20 之间随机挑个时刻）自动跑；当天已经签过的账号直接跳过、不会重复点；失败了会自动重试（一天最多 3 次）；次日 9:00~23:00 之间打开 Chrome 发现还没签也会补上
 - **不会卡死**：万一浏览器中途把后台停了，一两分钟内也会自动清理干净并记下来
-- **一眼看清结果**：点开扩展图标，顶部直接写着今天签没签完（全部签完时还会显示今天一共赚了多少分）；下面每个账号的邮箱、积分、连签天数、最近记录都列着
-- **面板上的小工具**：可以暂停/恢复自动签到（暂停后手动签仍可用）；点「刷新积分」会逐个账号读最新的积分和连签再切回原账号（只读、不签到）；右上角拨动开关切换深色/浅色主题；积分攒够时账号卡直接标出「可兑 X 天」
+- **一眼看清结果**：点开扩展图标，顶部直接写着今天签没签完（全部签完时还会显示今天一共赚了多少分）；下面每个账号的邮箱、积分、连签天数、剩余天数、最近记录都列着
+- **面板上的小工具**：可以暂停/恢复自动签到（暂停后手动签仍可用）；点「刷新积分」会逐个账号读最新的积分、连签和剩余天数再切回原账号（只读、不签到）；右上角拨动开关切换深色/浅色主题；积分攒够时账号卡直接标出「可兑 X 天」
 
 ## 界面预览
 
@@ -54,7 +54,7 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 
 1. 到了时间，扩展在后台悄悄打开一个标签页，进入 GLaDOS 的签到页
 2. 往页面里放两小段脚本：一段负责盯着签到接口的返回、拿到真实结果；另一段每秒看一眼页面状态（按钮出来没有、有没有验证框）
-3. 看到签到按钮，随机停 0.8~2.5 秒再点下去（今天已经签过的账号不点按钮；重跑时会只读切过去刷新最新积分/连签再切回）
+3. 看到签到按钮，随机停 0.8~2.5 秒再点下去（今天已经签过的账号不点按钮；重跑时会只读切过去刷新最新积分/连签/剩余天数再切回）
 4. Cloudflare 验证和签到凭证都交给页面自己完成，脚本只负责记录结果
 5. 这个账号签完，切到下一个账号重新来过；全部签完切回你原来的账号
 6. 结果写进本地面板和角标；失败了会安排过一会儿重试；万一浏览器中途把后台停了，还有定时检查兜底清理

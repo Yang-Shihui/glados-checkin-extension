@@ -35,8 +35,8 @@ function makeEnv(opts = {}) {
   let nextTabId = 1;
   let sessionAccount = "orig";
   const accountsState = {
-    orig: { email: "orig@example.com", uid: 111222, signed: false, points: 108, streak: 1 },
-    other: { email: "other@example.com", uid: 333444, signed: true, points: 340, streak: 5 },
+    orig: { email: "orig@example.com", uid: 111222, signed: false, points: 108, streak: 1, leftDays: 192 },
+    other: { email: "other@example.com", uid: 333444, signed: true, points: 340, streak: 5, leftDays: 45 },
   };
   const cookieStore = {
     "gld:sess|glados.rocks|/": { name: "gld:sess", value: "orig_sess", domain: "glados.rocks", path: "/", secure: true },
@@ -133,7 +133,11 @@ function makeEnv(opts = {}) {
       const a = accountsState[sessionAccount];
       return json({ code: 0, data: { email: a.email, id: a.uid } });
     }
-    if (u === "/api/user/status") return json({ code: -2 });
+    if (u === "/api/user/status") {
+      if (opts.loggedOut || !accountsState[sessionAccount]) return json({ code: -2 });
+      const a = accountsState[sessionAccount];
+      return json({ code: 0, data: { email: a.email, leftDays: a.leftDays } });
+    }
     if (u === "/api/user/points") {
       if (opts.loggedOut || !accountsState[sessionAccount]) return json({ code: -2 });
       const a = accountsState[sessionAccount];
@@ -260,9 +264,11 @@ async function scenarioFreshSuccess() {
   );
   ok(res[0].who === "orig@example.com", "row0 邮箱来自身份接口");
   ok(res[0].balance === 115 && res[0].streak === 2, "row0 签到后积分/连签刷新为最新（108+7=115，连签 2）");
+  ok(res[0].leftDays === 192, "row0 剩余天数来自 /user/status（192）");
   ok(res[0].balance !== 108, "row0 不再停留在签到前余额 108");
   ok(res[1].status === "already" && res[1].who === "other@example.com", "账号1 切换后已签（身份核实）");
   ok(res[1].balance === 340, "账号1 积分 340");
+  ok(res[1].leftDays === 45, "账号1 剩余天数 45");
   ok(res[2].status === "restored" && /orig@example.com/.test(res[2].message), "还原行已切回原账号");
   ok(E.switchLog.join(",") === "333444,111222", "切换序列：先切他人 333444，再切回 111222");
   ok(E.store.lastSuccessDate === new Date().toLocaleDateString("sv-SE"), "lastSuccessDate=今日");
@@ -397,6 +403,7 @@ async function scenarioRerun() {
   ok(alr.length === 2, "全部账号记为今日已签");
   const oth = res.find((x) => x.who === "other@example.com");
   ok(oth && oth.balance === 340 && oth.streak === 5, "已签的其他账号只读切换刷新最新积分/连签（不再用旧历史）");
+  ok(oth && oth.leftDays === 45, "已签的其他账号只读切换刷新剩余天数（45）");
   ok(E.switchLog.join(",") === "333444,111222", "只读切换读取后切回原账号", E.switchLog.join(","));
   ok(E.accountsState.orig.signed === false && E.accountsState.other.signed === true, "没有点击任何签到按钮（不触发押注）");
   ok(!("glados-retry" in E.alarms), "无重试闹钟");
@@ -463,8 +470,10 @@ async function scenarioRefreshPoints() {
   while (!resp && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 100));
   ok(!!resp && resp.ok === true, "刷新返回 ok", JSON.stringify(resp).slice(0, 160));
   ok(!!resp && resp.byWho && resp.byWho["orig@example.com"] && resp.byWho["orig@example.com"].balance === 108, "当前账号积分 108");
+  ok(!!resp && resp.byWho && resp.byWho["orig@example.com"] && resp.byWho["orig@example.com"].leftDays === 192, "当前账号剩余天数 192");
   ok(!!resp && resp.byWho && resp.byWho["other@example.com"] && resp.byWho["other@example.com"].balance === 340, "其他账号积分 340（切换读取）");
   ok(!!resp && resp.byWho["other@example.com"].streak === 5, "其他账号连签 5 天");
+  ok(!!resp && resp.byWho["other@example.com"].leftDays === 45, "其他账号剩余天数 45");
   ok(E.switchLog.join(",") === "333444,111222", "切换读取后已切回原账号", E.switchLog.join(","));
   ok(E.store.livePoints && E.store.livePoints.byWho && E.store.livePoints.byWho["other@example.com"].balance === 340, "livePoints 已落盘");
   ok(!("refreshingPoints" in E.store) && !("refreshLockId" in E.store), "刷新锁已释放");

@@ -196,16 +196,21 @@ function acctHtml(r, stale) {
     }
   }
   const title = !okRow(r) && !liveRow && fullMsg(r) ? ` title="${esc(fullMsg(r))}"` : "";
+  const leftHtml =
+    r.leftDays != null && r.leftDays !== "" ? `<span class="left-days">剩余 ${esc(r.leftDays)} 天</span>` : "";
   return `<div class="acct"${title}><div class="acct-top"><span class="who">${esc(
     r.who
-  )}</span>${pillHtml(r.status, !!stale)}</div>${sub ? `<div class="acct-sub">${sub}</div>` : ""}</div>`;
+  )}</span>${leftHtml}${pillHtml(r.status, !!stale)}</div>${sub ? `<div class="acct-sub">${sub}</div>` : ""}</div>`;
 }
 
-// 历史行的积分余额 + 连签（取不到就不显示；.detail 限宽防挤爆）
+// 历史行的积分余额 + 连签 + 剩余天数（取不到就不显示；.detail 限宽防挤爆）
 function balanceHtml(r) {
-  if (r.balance == null || r.balance === "") return "";
-  const streak = r.streak != null && Number(r.streak) > 0 ? ` · 连签 ${esc(r.streak)} 天` : "";
-  return `<span class="stat detail">积分 ${esc(r.balance)}${streak}</span>`;
+  const bits = [];
+  if (r.balance != null && r.balance !== "") bits.push(`积分 ${esc(r.balance)}`);
+  if (r.streak != null && Number(r.streak) > 0) bits.push(`连签 ${esc(r.streak)} 天`);
+  if (r.leftDays != null && r.leftDays !== "") bits.push(`剩余 ${esc(r.leftDays)} 天`);
+  if (!bits.length) return "";
+  return `<span class="stat detail">${bits.join(" · ")}</span>`;
 }
 
 // 会话还原的独立提示行（非账号卡）
@@ -283,7 +288,7 @@ async function render() {
   if (lp) {
     if (!rows.length) {
       for (const [who, v] of Object.entries(lp)) {
-        if (v) rows.push({ who, status: "synced", balance: v.balance, streak: v.streak });
+        if (v) rows.push({ who, status: "synced", balance: v.balance, streak: v.streak, leftDays: v.leftDays });
       }
     } else {
       for (const r of rows) {
@@ -291,6 +296,7 @@ async function render() {
         if (v && r.status !== "restored" && r.status !== "restore-failed") {
           if (v.balance != null) r.balance = v.balance;
           if (v.streak != null) r.streak = v.streak;
+          if (v.leftDays != null) r.leftDays = v.leftDays;
         }
       }
     }
@@ -307,14 +313,15 @@ async function render() {
     todayGain += p;
     gainsByWho[h.who || ""] = (gainsByWho[h.who || ""] || 0) + p;
   }
-  // 当天每个账号最近一条带余额的历史记录：重跑跳过的"今日已签"行不切换、拿不到实时数据，用它回填积分/连签
+  // 当天每个账号最近一条带余额/剩余天数的历史记录：老数据或缺字段时回填
   const infoByWho = {};
   for (const h of st.history || []) {
-    if (h.date === todayStr() && h.balance != null && h.balance !== "" && !infoByWho[h.who]) {
+    const hasInfo = (h.balance != null && h.balance !== "") || (h.leftDays != null && h.leftDays !== "");
+    if (h.date === todayStr() && hasInfo && !infoByWho[h.who]) {
       infoByWho[h.who] = h;
     }
   }
-  // 给"今日已签"的账号行补上今日收益（真签成功行自带 +X，不重复加），缺积分/连签时从历史回填
+  // 给"今日已签"的账号行补上今日收益（真签成功行自带 +X，不重复加），缺积分/连签/剩余天数时从历史回填
   for (const r of rows) {
     if (r.status === "already") {
       r.todayGain = gainsByWho[r.who];
@@ -322,6 +329,7 @@ async function render() {
       if (info) {
         if (r.balance == null || r.balance === "") r.balance = info.balance;
         if ((r.streak == null || Number(r.streak) <= 0) && info.streak != null) r.streak = info.streak;
+        if ((r.leftDays == null || r.leftDays === "") && info.leftDays != null && info.leftDays !== "") r.leftDays = info.leftDays;
       }
     }
   }
@@ -394,7 +402,7 @@ async function render() {
   } else refreshHtml = IC_REFRESH + "刷新积分";
   setHtml($refresh, refreshHtml);
   $refresh.disabled = refreshing || !!st.running;
-  $refresh.title = refreshTitle || "逐个账号读取最新积分与连签（不签到）";
+  $refresh.title = refreshTitle || "逐个账号读取最新积分/连签/剩余天数（不签到）";
   if ($refresh.setAttribute) $refresh.setAttribute("aria-busy", refreshing ? "true" : "false");
 
   if (st.running) {
