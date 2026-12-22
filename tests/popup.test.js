@@ -110,6 +110,16 @@ check("历史行-剩余天数",
   ["积分 944 · 连签 36 天 · 剩余 192 天"],
   []);
 
+// 6c) 本地移出签到账号：卡片有移除按钮；被移出账号不显示卡片、进入恢复列表
+check("账号卡-移除按钮",
+  api.acctHtml({ who: "user1@example.com", status: "already", balance: 10 }),
+  ['data-remove="user1@example.com"', "acct-del"],
+  []);
+check("非邮箱行无移除按钮",
+  api.acctHtml({ who: "账号列表", status: "error", message: "x" }),
+  [],
+  ["data-remove"]);
+
 // 7) 账号卡：失败 → 截断原因 + tooltip 全文
 const longMsg = "Error in invocation of scripting.executeScript(scripting.ScriptInjection injection): Unexpected property";
 const fHtml = api.acctHtml({ who: "后续账号流程", status: "error", message: longMsg });
@@ -158,6 +168,30 @@ console.log("PASS spinner 状态");
 
 // 14) render 级：还原状态渲染为独立提示行（不是账号卡）+ 横幅仍绿
 (async () => {
+  // 6c-render) 本地移出签到账号：被移出账号不显示卡片、进入恢复列表、不进实时成卡
+  stubState.storage = {
+    lastResults: [
+      { who: "user1@example.com", status: "already", balance: 19, streak: 35, leftDays: 192 },
+      { who: "user2@example.com", status: "already", balance: 939, streak: 34, leftDays: 45 },
+    ],
+    lastResultsDate: today, lastSuccessDate: today, running: false, history: [],
+    ignoredAccounts: ["user2@example.com"],
+  };
+  await api.render();
+  check("移出账号不显示卡片", captured["accounts:html"], ["user1@example.com"], ["user2@example.com"]);
+  check("移出账号进恢复列表", captured["hidden-accounts:html"],
+    ["已移出的签到账号", "user2@example.com", 'data-restore="user2@example.com"', "恢复"], []);
+  stubState.storage = {
+    running: false, history: [], ignoredAccounts: ["user2@example.com"],
+    livePoints: { updatedAt: Date.now(), byWho: {
+      "user1@example.com": { balance: 10, streak: 1, leftDays: 20 },
+      "user2@example.com": { balance: 99, streak: 9, leftDays: 90 },
+    } },
+  };
+  await api.render();
+  check("移出账号不进实时成卡", captured["accounts:html"], ["user1@example.com"], ["user2@example.com"]);
+
+  // 14) render 级：还原状态渲染为独立提示行（不是账号卡）+ 横幅仍绿
   stubState.storage = {
     lastResults: [
       { who: "user1@example.com", status: "already", balance: 585, streak: 5 },
@@ -372,6 +406,8 @@ console.log("PASS spinner 状态");
     ["可兑标签琥珀色", html.includes("background: var(--amber-tint); color: var(--amber);")],
     ["积分/连签无底色", html.includes(".stat { display: inline-block; color: var(--ink-2);") && !html.includes("background: var(--paper); color: var(--ink-2); font-size: 11.5px;")],
     ["剩余天数无底色+临期琥珀", html.includes(".left-days { display: inline-block; color: var(--muted);") && html.includes(".left-days.low { color: var(--amber); }")],
+    ["添加账号入口", html.includes('id="add-account"') && html.includes("添加账号")],
+    ["账号移除与恢复样式", html.includes(".acct-del") && html.includes(".hidden-block")],
   ];
   for (const [name, ok] of cssChecks) {
     if (ok) console.log("PASS", name);

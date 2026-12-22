@@ -5,12 +5,15 @@ const $btn = document.getElementById("run");
 const $autoToggle = document.getElementById("auto-toggle");
 const $refresh = document.getElementById("refresh-points");
 const $themeBtn = document.getElementById("theme-toggle");
+const $hidden = document.getElementById("hidden-accounts");
+const $addAccount = document.getElementById("add-account");
 
-// 弹窗会话内状态（刷新积分的进行中/反馈）
+// 弹窗会话内状态（刷新积分的进行中/反馈；最近移出的账号用于即时撤销）
 let refreshPending = false;
 let refreshLabel = "";
 let refreshTitle = "";
 let refreshLabelAt = 0;
+let lastRemoved = "";
 
 // 刷新积分按钮的图标（内联 SVG，跟文字同色）
 const IC_REFRESH =
@@ -201,9 +204,12 @@ function acctHtml(r, stale) {
     r.leftDays != null && r.leftDays !== ""
       ? `<span class="left-days${lowDays ? " low" : ""}">剩余 ${esc(r.leftDays)} 天</span>`
       : "";
+  const rmHtml = String(r.who || "").includes("@")
+    ? `<button type="button" class="acct-del" data-remove="${esc(r.who)}" title="移出签到列表（不解除 GLaDOS 绑定）" aria-label="移出 ${esc(r.who)}">×</button>`
+    : "";
   return `<div class="acct"${title}><div class="acct-top"><span class="who">${esc(
     r.who
-  )}</span>${leftHtml}${pillHtml(r.status, !!stale)}</div>${sub ? `<div class="acct-sub">${sub}</div>` : ""}</div>`;
+  )}</span>${leftHtml}${pillHtml(r.status, !!stale)}${rmHtml}</div>${sub ? `<div class="acct-sub">${sub}</div>` : ""}</div>`;
 }
 
 // 历史行的积分余额 + 连签 + 剩余天数（取不到就不显示；.detail 限宽防挤爆）
@@ -260,6 +266,7 @@ async function render() {
     "darkTheme",
     "livePoints",
     "refreshingPoints",
+    "ignoredAccounts",
   ]);
 
   // 深色主题开关（存 storage；这里把 html.dark 同步上）
@@ -274,13 +281,17 @@ async function render() {
     st.runState.active &&
     Array.isArray(st.runState.accounts) &&
     st.runState.accounts.length > 0;
-  const rows = live
+  const ignoredList = Array.isArray(st.ignoredAccounts) ? st.ignoredAccounts : [];
+  const ignoredSet = new Set(ignoredList.map((x) => String(x || "").toLowerCase()));
+  let rows = live
     ? st.runState.accounts
     : st.lastResults && st.lastResults.length
       ? st.lastResults
       : st.runState && Array.isArray(st.runState.accounts)
         ? st.runState.accounts
         : [];
+  // 本地移出的账号不上卡片/不计入横幅/不参与实时覆盖
+  rows = rows.filter((r) => !ignoredSet.has(String((r && r.who) || "").toLowerCase()));
 
   // 实时积分刷新结果（后台逐个账号读的 /api/user/points）：只认今天刷新的，隔天快照不覆盖
   const lpRaw = st.livePoints;
@@ -291,7 +302,9 @@ async function render() {
   if (lp) {
     if (!rows.length) {
       for (const [who, v] of Object.entries(lp)) {
-        if (v) rows.push({ who, status: "synced", balance: v.balance, streak: v.streak, leftDays: v.leftDays });
+        if (v && !ignoredSet.has(String(who).toLowerCase())) {
+          rows.push({ who, status: "synced", balance: v.balance, streak: v.streak, leftDays: v.leftDays });
+        }
       }
     } else {
       for (const r of rows) {
@@ -355,10 +368,18 @@ async function render() {
   // 还原/还原失败是"会话状态行"，不是账号卡——单独渲染成提示行，避免被当成第三个账号
   const acctRows = rows.filter((r) => r.status !== "restored" && r.status !== "restore-failed");
   const restoreRows = rows.filter((r) => r.status === "restored" || r.status === "restore-failed");
-  // 只检测到 1 个账号时的引导提示（开源用户常见困惑点）
+  // 只检测到 1 个账号时的引导提示（开源用户常见困惑点；有本地移出账号时不误报）
   const singleHint =
-    !live && acctRows.length === 1 && okRow(acctRows[0])
+    !live && ignoredList.length === 0 && acctRows.length === 1 && okRow(acctRows[0])
       ? '<div class="muted single-hint">只检测到 1 个账号——要多账号一起签，请在控制台右上角账号菜单「添加账号」绑定</div>'
+      : "";
+  const undoHtml =
+    lastRemoved && ignoredSet.has(lastRemoved.toLowerCase())
+      ? `<div class="muted single-hint">已移出 ${esc(lastRemoved)} · <button type="button" class="link-btn" data-restore="${esc(lastRemoved)}">撤销</button></div>`
+      : "";
+  const allHiddenHint =
+    !live && ignoredList.length > 0 && acctRows.length === 0
+      ? '<div class="muted single-hint">所有账号已移出签到列表——展开「使用说明」底部可恢复</div>'
       : "";
   // 等待人工验证时给出直达入口（人工接管：一键打开等待中的验证页；用 button 保证键盘可达）
   const waiting = !!(st.running && st.runState && st.runState.challengeNotified);
@@ -371,10 +392,25 @@ async function render() {
     (waiting
       ? '<button type="button" class="restore-note warn verify-btn" id="focus-verify">⚠ 等待人工点击 Cloudflare 验证 · 点此打开验证页</button>'
       : "") +
-    singleHint;
+    singleHint +
+    undoHtml +
+    allHiddenHint;
   if (setHtml($accounts, accountsHtml)) {
     const fv = document.getElementById("focus-verify");
     if (fv) fv.addEventListener("click", () => chrome.runtime.sendMessage({ cmd: "focus" }));
+  }
+  if ($hidden) {
+    setHtml(
+      $hidden,
+      ignoredList.length
+        ? `<div class="hidden-block"><b>已移出的签到账号（仅本扩展忽略，不解除 GLaDOS 绑定）</b>${ignoredList
+            .map(
+              (e) =>
+                `<div class="hidden-item"><span>${esc(e)}</span><button type="button" class="link-btn" data-restore="${esc(e)}">恢复</button></div>`
+            )
+            .join("")}</div>`
+        : ""
+    );
   }
 
   // 自动签到开关（暂停只影响自动调度；手动按钮仍可用）
@@ -426,6 +462,45 @@ async function render() {
       ? hist.map(histHtml).join("")
       : '<div class="item"><span class="when">暂无记录——每天 12:15~12:45、19:00~19:20 会自动签到，也可点上方按钮立即签到</span></div>'
   );
+}
+
+// 本地移出/恢复签到账号（只在本扩展忽略，不解除 GLaDOS 绑定）
+async function setIgnoredAccount(who, ignore) {
+  const { ignoredAccounts = [] } = await chrome.storage.local.get("ignoredAccounts");
+  const list = Array.isArray(ignoredAccounts) ? ignoredAccounts.slice() : [];
+  const key = String(who || "").toLowerCase();
+  const next = ignore
+    ? list.some((x) => String(x).toLowerCase() === key)
+      ? list
+      : [...list, who]
+    : list.filter((x) => String(x).toLowerCase() !== key);
+  await chrome.storage.local.set({ ignoredAccounts: next });
+  await render();
+}
+
+async function onAccountsAction(e) {
+  const t = e && e.target;
+  const el = t && t.closest ? t.closest("[data-remove],[data-restore]") : null;
+  if (!el) return;
+  const rm = el.getAttribute("data-remove");
+  const rs = el.getAttribute("data-restore");
+  if (rm) {
+    lastRemoved = rm;
+    await setIgnoredAccount(rm, true);
+  } else if (rs) {
+    if (String(lastRemoved).toLowerCase() === String(rs).toLowerCase()) lastRemoved = "";
+    await setIgnoredAccount(rs, false);
+  }
+}
+
+if ($accounts && $accounts.addEventListener) $accounts.addEventListener("click", onAccountsAction);
+if ($hidden && $hidden.addEventListener) $hidden.addEventListener("click", onAccountsAction);
+if ($addAccount) {
+  $addAccount.addEventListener("click", () => {
+    try {
+      if (chrome.tabs && chrome.tabs.create) chrome.tabs.create({ url: "https://glados.rocks/console" });
+    } catch (e) {}
+  });
 }
 
 $btn.addEventListener("click", async () => {

@@ -123,6 +123,16 @@
     .pill.warn { background: var(--amber-tint); color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber-line); }
     .pill.err { background: var(--red-tint); color: var(--red); box-shadow: inset 0 0 0 1px var(--red-line); }
     .pill.muted { background: var(--slate-tint); color: var(--slate-fg); box-shadow: inset 0 0 0 1px var(--slate-line); }
+    /* 账号卡移除按钮：小 ×，静默放到右侧，悬停变红 */
+    .acct-del { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; font-family: inherit; transition: background 0.15s ease, color 0.15s ease; }
+    .acct-del:hover { background: var(--paper); color: var(--red); }
+    .acct-del:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
+    .link-btn { border: 0; background: transparent; color: var(--emerald-deep); font-family: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; padding: 1px 4px; border-radius: 5px; }
+    .link-btn:hover { text-decoration: underline; }
+    .link-btn:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 1px; }
+    .hidden-block { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+    .hidden-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1px 0; }
+    .hidden-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
     .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--spin-track); border-top-color: var(--amber); border-radius: 50%; animation: rot 0.8s linear infinite; flex-shrink: 0; vertical-align: -1px; }
     @keyframes rot { to { transform: rotate(360deg); } }
     /* 主按钮：墨色渐变（白字对比度充足；绿只留给状态） */
@@ -131,9 +141,10 @@
     #run:active { transform: translateY(1px); }
     #run:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
     #run:disabled { background: var(--run-dis-bg); color: var(--run-dis-fg); box-shadow: none; filter: none; cursor: wait; transform: none; }
-    /* 工具条：自动签到开关 + 刷新积分（无边框，悬停浅底） */
-    .tools { display: flex; gap: 8px; margin-top: 8px; }
+    /* 工具条：自动签到开关 + 刷新积分 + 添加账号（无边框，悬停浅底） */
+    .tools { display: flex; gap: 6px; margin-top: 8px; }
     .tool-btn { flex: 1 1 0; min-width: 0; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-size: 11.5px; font-weight: 600; font-family: inherit; letter-spacing: 0.1px; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap; transition: background 0.15s ease, color 0.15s ease; }
+    #add-account { flex: 0 0 auto; padding: 0 6px; }
     .tool-btn:hover { background: var(--paper); color: var(--ink); }
     .tool-btn:focus-visible { outline: 2px solid var(--emerald-deep); outline-offset: 2px; }
     .tool-btn:disabled { color: var(--muted); background: transparent; cursor: wait; }
@@ -180,7 +191,7 @@
       .spin { animation: none; }
       #run { transition: none; }
       #run:active { transform: none; }
-      .sw, .sw::after, .tool-btn, .theme-sw, .theme-knob { transition: none; }
+      .sw, .sw::after, .tool-btn, .theme-sw, .theme-knob, .acct-del, .link-btn { transition: none; }
     }
   </style>
 </head>
@@ -202,13 +213,16 @@
     <div class="tools">
       <button type="button" id="auto-toggle" class="tool-btn" role="switch" aria-checked="true" title="切换自动签到（暂停后仍可手动签到）"><span class="sw on"></span>自动签到</button>
       <button type="button" id="refresh-points" class="tool-btn" title="逐个账号读取最新积分/连签/剩余天数（不签到）">刷新积分</button>
+      <button type="button" id="add-account" class="tool-btn" title="打开 GLaDOS 控制台添加账号（右上角账号菜单 → 添加账号）"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>添加账号</button>
     </div>
     <details class="hint">
       <summary>使用说明</summary>
       <div class="h-body">
         每天在 <b>12:15~12:45</b> 与 <b>19:00~19:20</b> 中随机时刻自动运行一轮：用 GLaDOS 官方账号切换接口，给所有已绑定账号各签一次，结束自动切回你的账号。成功日全天只发一轮请求；失败当天自动重试（最多 3 次）；次日 9:00~23:00 间启动 Chrome 发现未签也会补签；点「自动签到」可暂停自动调度（仍可手动立即签到）。<br />
         点「刷新积分」会逐个账号读取最新积分/连签/剩余天数（只读不签到，结束切回原账号）；积分够兑换时账号卡会标出「可兑 X 天」。<br />
+        账号卡右侧 × 可把账号移出签到列表（仅本扩展本地忽略，不解除 GLaDOS 绑定，可在下方恢复）；「添加账号」打开控制台，在右上角账号菜单里走官方邮箱验证码添加，绑定后自动识别。<br />
         首次绑定：控制台右上角账号菜单 <b>「添加账号」</b>。<a href="https://glados.rocks/console" target="_blank">打开控制台</a>
+        <div id="hidden-accounts"></div>
       </div>
     </details>
   </div>

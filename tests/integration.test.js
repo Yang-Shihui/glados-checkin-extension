@@ -496,6 +496,30 @@ async function scenarioRefreshPoints() {
   ok(!("refreshingPoints" in E2.store) && !("refreshLockId" in E2.store), "失败后刷新锁已释放");
 }
 
+// ===== 场景 10：本地移出账号（ignoredAccounts）——跳过签到/切换/刷新 =====
+async function scenarioIgnored() {
+  console.log("--- 场景 10：本地移出账号 ---");
+  const E = makeEnv({});
+  new Function("chrome", src)(E.chrome);
+  E.store.ignoredAccounts = ["other@example.com"];
+  await E.msgLC.fire({ cmd: "run" }, null, () => {});
+  await E.waitDone();
+
+  const res = E.store.lastResults;
+  ok(res.every((x) => x.who !== "other@example.com"), "移出账号不出现在结果/卡片");
+  ok(E.switchLog.length === 0, "移出账号不被切换（只签当前账号）");
+  ok(E.accountsState.orig.signed === true, "当前账号正常签到");
+  ok(E.accountsState.other.signed === true, "移出账号未被触碰");
+  ok(!(E.store.history || []).some((h) => h.who === "other@example.com"), "移出账号不写今天历史");
+
+  let resp = null;
+  await E.msgLC.fire({ cmd: "refreshPoints" }, null, (r) => { resp = r; });
+  const t0 = Date.now();
+  while (!resp && Date.now() - t0 < 30000) await new Promise((r) => setTimeout(r, 100));
+  ok(!!resp && resp.ok === true && !resp.byWho["other@example.com"], "刷新积分跳过移出账号");
+  ok(!!resp && resp.byWho["orig@example.com"] && resp.byWho["orig@example.com"].balance === 115, "刷新积分仍刷新当前账号（115）");
+}
+
 (async () => {
   await scenarioFreshSuccess();
   await scenarioNotLoggedIn();
@@ -506,6 +530,7 @@ async function scenarioRefreshPoints() {
   await scenarioRerun();
   await scenarioWatchdog();
   await scenarioRefreshPoints();
+  await scenarioIgnored();
   console.log(fail === 0 ? "=== 集成测试全部通过 ===" : fail + " 处失败");
   process.exit(fail === 0 ? 0 : 1);
 })().catch((e) => { console.error("测试崩溃:", e); process.exit(1); });

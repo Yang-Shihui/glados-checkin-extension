@@ -273,11 +273,14 @@ async function startRunInner(trigger) {
 // ===== 实时刷新积分/连签（只读：不签到、不点按钮）=====
 // 弹窗点「刷新积分」时：开后台签到页 → 读当前登录账号 → 逐个官方切换读其他账号 → 切回原账号并核实
 async function refreshAllPoints() {
-  const st0 = await chrome.storage.local.get(["running", "refreshingPoints"]);
+  const st0 = await chrome.storage.local.get(["running", "refreshingPoints", "ignoredAccounts"]);
   if (st0.running) return { ok: false, message: "正在签到中，稍后再试" };
   if (st0.refreshingPoints && Date.now() - st0.refreshingPoints < 120000) {
     return { ok: false, message: "正在刷新中，请稍候" };
   }
+  const ignoredSet = new Set(
+    (Array.isArray(st0.ignoredAccounts) ? st0.ignoredAccounts : []).map((x) => String(x || "").toLowerCase())
+  );
   const lockId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   let lastBeat = Date.now();
   await chrome.storage.local.set({ refreshingPoints: lastBeat, refreshLockId: lockId });
@@ -316,9 +319,11 @@ async function refreshAllPoints() {
       return ui;
     };
     original = await readCurrent();
-    if (original.email && original.balance != null) {
+    const origIgnored = !!(original.email && ignoredSet.has(String(original.email).toLowerCase()));
+    expected = origIgnored ? 0 : 1;
+    if (original.email && original.balance != null && !origIgnored) {
       byWho[original.email] = { balance: original.balance, streak: original.streak, leftDays: original.leftDays };
-    } else failures++;
+    } else if (!origIgnored) failures++;
     if (original.uid == null) {
       // 取不到原账号 uid 就不切换其他账号，避免无法切回
       if (!original.email && original.balance == null) message = "未登录或会话已失效";
@@ -332,12 +337,12 @@ async function refreshAllPoints() {
           others = acc.data
             .filter((a) => a && (a.userId != null || a.id != null))
             .map((a) => ({ userId: a.userId ?? a.id, email: a.email || a.username || a.nickname || "" }))
-            .filter((a) => a.userId != null && a.email && !byWho[a.email]);
+            .filter((a) => a.userId != null && a.email && !ignoredSet.has(String(a.email).toLowerCase()) && !byWho[a.email]);
         } else listUnknown = true;
       } catch (e) {
         listUnknown = true;
       }
-      expected = 1 + others.length;
+      expected += others.length;
       for (const acc of others) {
         await touchLock();
         let ok = false;
@@ -353,8 +358,9 @@ async function refreshAllPoints() {
         switchedAny = true;
         const info = await readCurrent();
         const email = info.email || acc.email;
-        if (email && info.balance != null) byWho[email] = { balance: info.balance, streak: info.streak, leftDays: info.leftDays };
-        else failures++;
+        if (email && info.balance != null && !ignoredSet.has(String(email).toLowerCase())) {
+          byWho[email] = { balance: info.balance, streak: info.streak, leftDays: info.leftDays };
+        } else if (!(email && ignoredSet.has(String(email).toLowerCase()))) failures++;
       }
     }
   } catch (e) {
@@ -417,7 +423,10 @@ async function runMultiCheckin(trigger, runState) {
 
   // 当天已有成功记录的账号集合：重跑时直接记"今日已签"，不再点击任何按钮——
   // 防止误触 GLaDOS 新上线的 Daily Punch 押注打卡（消耗积分）
-  const { history: prevHistory } = await chrome.storage.local.get("history");
+  const { history: prevHistory, ignoredAccounts = [] } = await chrome.storage.local.get(["history", "ignoredAccounts"]);
+  const ignoredSet = new Set(
+    (Array.isArray(ignoredAccounts) ? ignoredAccounts : []).map((x) => String(x || "").toLowerCase())
+  );
   const signedToday = new Set(
     (prevHistory || [])
       .filter((h) => h.date === todayStr() && (h.status === "success" || h.status === "already"))
@@ -473,7 +482,7 @@ async function runMultiCheckin(trigger, runState) {
           }));
         runState.acctInfo = info;
         others = info
-          .filter((x) => !x.current) // 跳过当前账号，避免对它重复签到
+          .filter((x) => !x.current && !(x.email && ignoredSet.has(String(x.email).toLowerCase()))) // 跳过当前账号与本地移出的账号
           .map((x) => ({ userId: x.userId, email: x.email, balance: x.balance }));
       } else {
         const detail = "接口返回异常: " + JSON.stringify(acc).slice(0, 120);
@@ -501,19 +510,20 @@ async function runMultiCheckin(trigger, runState) {
   const userInfo = parseUserInfo(await awaitResult(tab.id, readUserResult, 12000));
   runState.originalUid = userInfo.uid != null ? userInfo.uid : undefined;
   runState.originalEmail = userInfo.email || "";
-  // 当天已成功签过的账号：直接记"今日已签"，不开点击流程
-  const skip0 = !!(userInfo.email && signedToday.has(userInfo.email));
+  // 当天已成功签过的账号 / 本地移出的账号：直接记"今日已签"或跳过，不开点击流程
+  const curIgnored = !!(userInfo.email && ignoredSet.has(String(userInfo.email).toLowerCase()));
+  const skip0 = !!(userInfo.email && (signedToday.has(userInfo.email) || curIgnored));
   runState.accounts.push({
     who: userInfo.email || "当前账号",
     status: skip0 ? "already" : "signing",
-    detail: skip0 ? "今日已签（此前已成功）" : "页面加载中",
+    detail: curIgnored ? "已移出签到列表" : skip0 ? "今日已签（此前已成功）" : "页面加载中",
     balance: userInfo.balance != null ? userInfo.balance : undefined,
     streak: userInfo.streak != null ? userInfo.streak : undefined,
     leftDays: userInfo.leftDays != null ? userInfo.leftDays : undefined,
   });
   await mirror(runState);
   let r = skip0
-    ? { status: "already", message: "今日已签（此前已成功）" }
+    ? { status: "already", message: curIgnored ? "已移出签到列表" : "今日已签（此前已成功）" }
     : await clickFlowWithRetry(tab.id, 0, runState);
   if (r.status === "not-logged-in") {
     results.push({ who: runState.accounts[0].who, ...r });

@@ -18,7 +18,7 @@ A Chrome MV3 extension that automatically checks in on [GLaDOS](https://glados.r
 - Multi-account daily check-in (official `/api/user/accounts/switch` API) and automatic session restore
 - Randomized daily schedule (12:15–12:45 / 19:00–19:20 local time), retry on failure (≤3/day), watchdog for service-worker restarts, catch-up on browser start within 09:00–23:00
 - Human-in-the-loop Cloudflare verification: notification with one-click tab focus
-- Popup shows per-account email, points, streak, remaining days, daily gain and history, plus pause/resume, read-only points refresh, redeem hints and a light/dark switch
+- Popup shows per-account email, points, streak, remaining days, daily gain and history, plus pause/resume, read-only points refresh, redeem hints, a light/dark switch and local account management (open console to add; hide/restore accounts locally without unbinding them on GLaDOS)
 
 Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 
@@ -32,7 +32,7 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 - **不用管时间**：每天中午和傍晚（12:15～12:45、19:00～19:20 之间随机挑个时刻）自动跑；当天已经签过的账号直接跳过、不会重复点；失败了会自动重试（一天最多 3 次）；次日 9:00~23:00 之间打开 Chrome 发现还没签也会补上
 - **不会卡死**：万一浏览器中途把后台停了，一两分钟内也会自动清理干净并记下来
 - **一眼看清结果**：点开扩展图标，顶部直接写着今天签没签完（全部签完时还会显示今天一共赚了多少分）；下面每个账号的邮箱、积分、连签天数、剩余天数、最近记录都列着
-- **面板上的小工具**：可以暂停/恢复自动签到（暂停后手动签仍可用）；点「刷新积分」会逐个账号读最新的积分、连签和剩余天数再切回原账号（只读、不签到）；右上角拨动开关切换深色/浅色主题；积分攒够时账号卡直接标出「可兑 X 天」
+- **面板上的小工具**：可以暂停/恢复自动签到（暂停后手动签仍可用）；点「刷新积分」会逐个账号读最新的积分、连签和剩余天数再切回原账号（只读、不签到）；右上角拨动开关切换深色/浅色主题；积分攒够时账号卡直接标出「可兑 X 天」；点「添加账号」打开 GLaDOS 控制台（右上角账号菜单 → 添加账号，走官方邮箱验证码，绑定后自动识别）；账号卡右侧的 × 可把账号移出签到列表（只在本扩展本地忽略，不解除 GLaDOS 绑定，展开「使用说明」底部可恢复）
 
 ## 界面预览
 
@@ -64,6 +64,7 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 - 扩展只和 `glados.rocks` 这一个网站通信，不做任何统计上报，也不向第三方发请求
 - 不碰你的密码（GLaDOS 本来就是邮箱验证码登录），代码里也没有任何密钥、凭证
 - 签到过程中会临时存一份登录 cookie 用来还原现场，用完就删，且只存在你本机的浏览器扩展存储里
+- 本地移出的账号名单只保存在本机扩展存储；添加账号走 GLaDOS 官方控制台流程，扩展不接触密码和邮箱验证码
 
 ## 常见问题
 
@@ -72,6 +73,7 @@ Unofficial third-party tool — not affiliated with or endorsed by GLaDOS.
 - **签到失败了会怎样**：当天会自动重试（最多 3 次），晚上 19:00 之后还有一次机会；要是全失败了，面板和角标会变红提醒你，次日 9:00~23:00 之间打开浏览器还会补签
 - **签到的时候页面换成了别的账号？**：正常的，它在挨个给账号签到呢，全部签完（大约 1 分钟）会自动切回来
 - **为什么要在后台开网页，不直接调接口？**：因为新的签到流程要浏览器自己完成 Cloudflare 验证、在页面里算出凭证，直接发请求会被判定为机器
+- **怎么删除/新增签到账号？**：新增请点面板的「添加账号」打开控制台，在右上角账号菜单里走官方邮箱验证码添加，绑定后扩展会自动识别。删除方面 GLaDOS 没有「解绑已绑定账号」的接口（只有永久注销账号），所以面板账号卡右侧的 × 是**本地移出签到列表**：之后签到、刷新积分、面板都会跳过它，但不会解除 GLaDOS 绑定；展开「使用说明」底部可以随时恢复
 
 ## 免责声明
 
