@@ -8,6 +8,7 @@ const CHECKIN_URL = "https://glados.rocks/console/checkin";
 const ALARM = "glados-probe";      // 每天签到窗口（DAILY_WINDOWS 内随机时刻）的签到闹钟
 const WATCHDOG = "glados-watchdog"; // 每分钟的运行看门狗
 const RETRY = "glados-retry";      // 失败后 25~40 分钟的一次性重试
+const DAY_RESET = "glados-day-reset"; // 每天 00:00:05 清掉昨天的 ✓ 角标（跨天后不再显示已签）
 const COOKIE_DOMAIN = "glados.rocks";
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -16,6 +17,8 @@ chrome.runtime.onInstalled.addListener(async () => {
   try { chrome.alarms.clear(WATCHDOG); } catch (e) {} // 重载会终止运行：撤掉可能残留的每分钟看门狗
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
+  scheduleMidnightReset();
+  await syncBadgeForToday();
   // 看门狗按需值班：仅签到运行期间由 startRun 上岗，结束后撤岗（不全天巡逻）
 });
 
@@ -23,6 +26,8 @@ chrome.runtime.onStartup.addListener(async () => {
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   try { await chrome.storage.local.remove(["refreshingPoints", "refreshLockId", "runSnapshot"]); } catch (e) {}
   scheduleNext();
+  scheduleMidnightReset();
+  await syncBadgeForToday(); // 启动时按「今天是否已签」校正角标，别把昨天的 ✓ 带到今天
   await sleep(10000); // 等 Chrome 启动后网络就绪
   await maybeRun();   // 当天未签则立即补签
 });
@@ -33,6 +38,10 @@ chrome.alarms.onAlarm.addListener(async (a) => {
   }
   if (a.name === WATCHDOG) await watchdog();
   if (a.name === RETRY) await maybeRun();
+  if (a.name === DAY_RESET) {
+    await syncBadgeForToday();
+    scheduleMidnightReset();
+  }
 });
 
 // 聚焦正在等待人工验证的标签页（人工接管 human-in-the-loop：通知/面板一键直达验证框）
@@ -128,6 +137,19 @@ async function setBadge(text, color) {
     await chrome.action.setBadgeText({ text });
     if (color) await chrome.action.setBadgeBackgroundColor({ color });
   } catch (e) {}
+}
+
+// 跨天后角标不能还挂着昨天的 ✓：按 lastSuccessDate 对齐今天
+async function syncBadgeForToday() {
+  const { lastSuccessDate = "" } = await chrome.storage.local.get("lastSuccessDate");
+  if (lastSuccessDate === todayStr()) await setBadge("✓", "#1a7f37");
+  else await setBadge("");
+}
+
+function scheduleMidnightReset() {
+  const next = new Date();
+  next.setHours(24, 0, 5, 0);
+  chrome.alarms.create(DAY_RESET, { when: next.getTime() });
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -247,6 +269,7 @@ async function startRunInner(trigger) {
     accounts: [], // [{who, status: pending|signing|switching|success|already|failed, detail}]
   };
   await chrome.storage.local.set({ running: true, runningSince: Date.now(), runState, lastResults: [], progress: "启动…" });
+  await setBadge(""); // 新一轮开始先清掉旧角标，结束后按结果置 ✓/✗
   await chrome.storage.local.remove("livePoints"); // 新一轮开始：旧的实时积分快照作废
   chrome.alarms.create(WATCHDOG, { periodInMinutes: 1 }); // 看门狗按需上岗：仅运行期间每分钟巡逻
   let finalResults = [];

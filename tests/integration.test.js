@@ -457,6 +457,21 @@ async function scenarioWatchdog() {
   await E.chrome.runtime.onInstalled.fire();
   ok(!("runSnapshot" in E.store) && !("refreshingPoints" in E.store), "重载时清理残留 cookie 快照与刷新锁");
   ok(!("glados-watchdog" in E.alarms), "重载时撤掉残留看门狗闹钟");
+
+  // 角标跨天校正：昨天签过、今天未签 → 重载/午夜闹钟都应清掉 ✓；今天已签则保留 ✓
+  E.store.lastSuccessDate = ystStr;
+  E.badgeLog.length = 0;
+  await E.chrome.runtime.onInstalled.fire();
+  ok(E.badgeLog.includes(""), "隔天重载清掉昨天的 ✓ 角标");
+  ok("glados-day-reset" in E.alarms, "重载后安排午夜清角标闹钟");
+  E.badgeLog.length = 0;
+  await E.alarmLC.fire({ name: "glados-day-reset" });
+  ok(E.badgeLog.includes(""), "午夜闹钟清掉昨天的 ✓ 角标");
+  ok("glados-day-reset" in E.alarms, "午夜闹钟触发后重新排下一天");
+  E.store.lastSuccessDate = new Date().toLocaleDateString("sv-SE");
+  E.badgeLog.length = 0;
+  await E.chrome.runtime.onInstalled.fire();
+  ok(E.badgeLog.includes("✓"), "今天已签时重载仍保留 ✓ 角标");
 }
 
 // ===== 场景 9：刷新积分（只读：逐个官方切换读全部账号，再切回原账号；不签到）=====
