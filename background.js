@@ -12,9 +12,11 @@ const DAY_RESET = "glados-day-reset"; // 每天 00:00:05 清掉昨天的 ✓ 角
 const COOKIE_DOMAIN = "glados.rocks";
 
 chrome.runtime.onInstalled.addListener(async () => {
+  // 重载会终止正在进行的运行：先按中断清理（还原 cookie/记历史/关标签页），再重置
+  try { await watchdog(true); } catch (e) {}
   await chrome.storage.local.set({ running: false, runState: null, progress: "就绪（扩展已重载）" });
   try { await chrome.storage.local.remove(["refreshingPoints", "refreshLockId", "runSnapshot"]); } catch (e) {}
-  try { chrome.alarms.clear(WATCHDOG); } catch (e) {} // 重载会终止运行：撤掉可能残留的每分钟看门狗
+  try { chrome.alarms.clear(WATCHDOG); } catch (e) {} // 撤掉可能残留的每分钟看门狗
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
   scheduleNext();
   scheduleMidnightReset();
@@ -24,10 +26,13 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 chrome.runtime.onStartup.addListener(async () => {
   try { chrome.notifications.clear("glados-challenge"); } catch (e) {}
-  try { await chrome.storage.local.remove(["refreshingPoints", "refreshLockId", "runSnapshot"]); } catch (e) {}
   scheduleNext();
   scheduleMidnightReset();
   await syncBadgeForToday(); // 启动时按「今天是否已签」校正角标，别把昨天的 ✓ 带到今天
+  // 浏览器重启后上一轮 active 运行必然已死：强制按中断清理（先用 runSnapshot 还原 cookie、记历史、挂重试）
+  try { await watchdog(true); } catch (e) {}
+  try { chrome.alarms.clear(WATCHDOG); } catch (e) {}
+  try { await chrome.storage.local.remove(["refreshingPoints", "refreshLockId", "runSnapshot"]); } catch (e) {}
   await sleep(10000); // 等 Chrome 启动后网络就绪
   await maybeRun();   // 当天未签则立即补签
 });
@@ -182,10 +187,10 @@ async function mirror(runState, progressMsg) {
 }
 
 // ===== 看门狗：按需值班（运行期间每分钟触发），SW 被回收导致运行中断时清理现场 =====
-async function watchdog() {
+async function watchdog(force = false) {
   const { runState, runSnapshot } = await chrome.storage.local.get(["runState", "runSnapshot"]);
   if (!runState || !runState.active) return;
-  if (Date.now() - (runState.heartbeat || 0) < 90000) return; // 心跳正常
+  if (!force && Date.now() - (runState.heartbeat || 0) < 90000) return; // 心跳正常（force：重载/重启时强制按中断处理）
   // 心跳停止 → 运行已死：标记中断行、还原 cookie 现场、关标签页、记历史、撤岗
   const startDate = runState.startedAt ? new Date(runState.startedAt).toLocaleDateString("sv-SE") : todayStr();
   runState.active = false;

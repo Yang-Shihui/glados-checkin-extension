@@ -472,6 +472,21 @@ async function scenarioWatchdog() {
   E.badgeLog.length = 0;
   await E.chrome.runtime.onInstalled.fire();
   ok(E.badgeLog.includes("✓"), "今天已签时重载仍保留 ✓ 角标");
+
+  // 重载/重启时进行中的运行（心跳仍新）也强制按中断清理，不留 stale active/running/标签页
+  const E3 = makeEnv({});
+  new Function("chrome", src)(E3.chrome);
+  const t3 = await E3.chrome.tabs.create({ url: CHECKIN_URL, active: false });
+  E3.store.runState = {
+    active: true, trigger: "auto", tabId: t3.id, startedAt: Date.now(), heartbeat: Date.now(),
+    accounts: [{ who: "orig@example.com", status: "signing" }],
+  };
+  E3.store.running = true;
+  await E3.chrome.runtime.onInstalled.fire();
+  ok(E3.store.running === false && E3.store.runState === null, "重载时进行中的运行被清理（不依赖 90s 心跳超时）");
+  ok(Object.keys(E3.tabs).length === 0, "中断运行的标签页被关闭");
+  ok((E3.store.history || []).some((h) => h.who === "看门狗"), "中断运行写入失败历史");
+  ok(!("glados-watchdog" in E3.alarms), "中断清理后无残留看门狗闹钟");
 }
 
 // ===== 场景 9：刷新积分（只读：逐个官方切换读全部账号，再切回原账号；不签到）=====
